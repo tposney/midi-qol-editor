@@ -18,7 +18,7 @@ import { effectEditorContext, readChanges, settingsContext, readSettings, activi
 import { editorSections } from "./midi.js";
 import { CHANGE_OFFERS } from "./useChangeOffers.js";
 import { readSections, saveSections, sectionContext, sectionProblems, sectionView, SECTION_PART, SECTION_TEMPLATE } from "./entryEditorSections.js";
-import { setRulesOpener } from "./midi.js";
+import { isOwnSheet, setRulesOpener } from "./midi.js";
 import { mountEntries } from "./midi.js";
 
 /**
@@ -54,15 +54,21 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   foundry.abstract.Document.Any,
   foundry.applications.api.DocumentSheetV2.RenderContext<foundry.abstract.Document.Any>
 > {
-  /** Whether sheets are taken as opened by a person, whatever the browser says (tests; undefined: the browser's word) */
-  static openedByUser: boolean | undefined;
+  /** midi's additions to a document's sheets (its settings button, the rules in words) are not for this one */
+  static midiQolAdditions = false;
 
   /** Everything the editor holds: its parts (entryEditor*.ts) are functions of it */
   readonly ed = new EditorState();
 
-  /** `options.view`: the view to open in (else the user's last) */
-  constructor(document: EntryDocument, options: { view?: View } & Record<string, unknown> = {}) {
-    const { view, ...rest } = options;
+  /**
+   * `options.view`: the view to open in (else the user's last). Foundry makes a document's sheet with its options
+   * alone (`{ document }`): the item view as an item's registered sheet.
+   */
+  constructor(given: EntryDocument | ({ document: EntryDocument } & Record<string, unknown>), options: { view?: View } & Record<string, unknown> = {}) {
+    const asSheet = "document" in given && typeof (given as { update?: unknown }).update !== "function";
+    const document = (asSheet ? (given as { document: EntryDocument }).document : given) as EntryDocument;
+    const { document: _document, ...sheetOptions } = asSheet ? given as Record<string, unknown> : { document: undefined };
+    const { view, ...rest } = { ...sheetOptions, ...options } as { view?: View } & Record<string, unknown>;
     // A document sheet's document: the item an activity or an item's effect belongs to, else the effect itself
     super({ ...rest, document: (entryRoot(document) ?? document) as foundry.abstract.Document.Any });
     this.#opened = document;
@@ -95,8 +101,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   static DEFAULT_OPTIONS: foundry.applications.api.DocumentSheetV2.DefaultOptions = {
     tag: "form" as const,
     classes: ["midi-qol", "midi-qol-entry-editor"],
-    // Opened beside the item's sheet: not a sheet to configure
-    sheetConfig: false, ownershipConfig: false, canImport: false,
+    // A sheet registered for items (the user's choice of sheet, per item or by default)
+    sheetConfig: true, ownershipConfig: false, canImport: false,
     window: { title: "midi-qol.EntryEditor.Title", resizable: true, contentClasses: ["standard-form"] },
     position: { width: 1040, height: 800 },
     form: { submitOnChange: true, closeOnSubmit: false, handler: EntryEditor.#onChange },
@@ -211,16 +217,32 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (this.rendered) return;
     const sheet = this.#sheet();
     if (!sheet) return;
-    keptSheets.add(sheet);
     void sheet.render({ force: true, position: { left, top } });
+  }
+
+  /** dnd5e opens an activity's or an advancement's own sheet through its item's sheet (its sheets' _renderChild) */
+  _renderChild(app: { render(options: object): unknown }, options: object = {}) {
+    return app.render({ force: true, ...options });
+  }
+
+  /** As an item's sheet, for someone who may not edit its rules: the item's other sheet (the system's) */
+  async render(options?, _options?) {
+    const opened = this.#opened;
+    if (opened instanceof Item && opened.sheet === this && !canEditEntries(opened)) {
+      await otherSheetOf(opened)?.render(typeof options === "object" ? { ...options, force: true } : { force: true });
+      return this;
+    }
+    return super.render(options, _options);
   }
 
   /** The document the editor was opened on (an item, an activity, an effect) */
   #opened: EntryDocument | undefined;
 
-  /** Its own sheet */
+  /** The sheet beside this view: an item's other sheet (the system's), an activity's or an effect's own */
   #sheet(): { render(options: object): unknown } | undefined {
-    return (this.#opened as { sheet?: { render(options: object): unknown } | null } | undefined)?.sheet ?? undefined;
+    const opened = this.#opened;
+    if (opened instanceof Item) return otherSheetOf(opened);
+    return (opened as { sheet?: { render(options: object): unknown } | null } | undefined)?.sheet ?? undefined;
   }
 
   /** A pane's own button */
@@ -339,7 +361,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   }
 
   static #onOpenEffectSheet(this: EntryEditor) {
-    showSheet((this.ed.homes[this.ed.at]?.document as { sheet?: { render(options: object): unknown } }).sheet);
+    void (this.ed.homes[this.ed.at]?.document as { sheet?: { render(options: object): unknown } }).sheet?.render({ force: true });
   }
 
   /** A home's own parts (an effect's changes, its choices, its settings) in the side pane */
@@ -594,7 +616,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
 
   static #onOpenActivitySheet(this: EntryEditor, _event: Event, target: HTMLElement) {
     const activity = this.ed.homes[Number(target.dataset.home ?? this.ed.at)]?.document as { sheet?: { render(options: object): unknown } };
-    showSheet(activity?.sheet);
+    void activity?.sheet?.render({ force: true });
   }
 
   /**
@@ -1147,76 +1169,94 @@ function headerSwitch(app: { window: { header?: HTMLElement | null, controls?: H
   if (before?.parentElement === header) before.before(button); else header.append(button);
 }
 
-/** Sheets the item view itself opened (its "to the sheet" button, an activity's or effect's own sheet): they stay sheets */
-const keptSheets = new WeakSet<object>();
-function showSheet(sheet: { render(options: object): unknown } | null | undefined) {
-  if (!sheet) return;
-  keptSheets.add(sheet);
-  void sheet.render({ force: true });
+type OtherSheet = { render(options: object): unknown };
+const otherSheets = new WeakMap<object, OtherSheet>();
+/**
+ * An item's sheet other than the item view: its own when that is another sheet, else one of the sheet registered for
+ * its type (the system's), made once and kept for the item
+ */
+function otherSheetOf(item: Item.Implementation): OtherSheet | undefined {
+  const own: unknown = item.sheet;
+  if (own && !(own instanceof EntryEditor)) return own as OtherSheet;
+  const kept = otherSheets.get(item);
+  if (kept) return kept;
+  const classes = (CONFIG.Item.sheetClasses as unknown as Record<string, Record<string, { cls: new (options: object) => OtherSheet, default?: boolean }>>)[item.type] ?? {};
+  const others = Object.values(classes).filter(sheet => sheet.cls !== (EntryEditor as unknown) && !(sheet.cls.prototype instanceof EntryEditor));
+  const chosen = others.find(sheet => sheet.default) ?? others[0];
+  if (!chosen) return undefined;
+  const sheet = new chosen.cls({ document: item });
+  otherSheets.set(item, sheet);
+  return sheet;
+}
+
+/** The item view of a document: an item's own sheet when that is the item view, the one already open, else a new one */
+function itemViewOf(document: EntryDocument, position?: { left?: number | null, top?: number | null }): EntryEditor {
+  const own: unknown = document instanceof Item ? document.sheet : undefined;
+  if (own instanceof EntryEditor) return own;
+  const view = new EntryEditor(document, { view: "sentence", ...(position ? { position } : {}) });
+  const open = foundry.applications.instances.get(view.id);
+  return open instanceof EntryEditor && open.rendered ? open : view;
+}
+
+const SHEET_ID = `${EDITOR_ID}.EntryEditor`;
+
+/** The item types that have activities: what the item view is a sheet for */
+function itemViewTypes(): string[] {
+  return Object.entries(CONFIG.Item.dataModels as unknown as Record<string, { schema?: { fields?: object } }>)
+    .filter(([, model]) => !!model.schema?.fields && "activities" in model.schema.fields).map(([type]) => type);
 }
 
 /**
- * Whether a sheet being opened goes to the item view instead (the user's "Open in the item view" setting): one a
- * person just opened (a click, a key), not one a script draws, and not one the item view itself went to.
+ * The first time the module is active in a world: the item view becomes the default sheet of the item types nobody
+ * has chosen a sheet for (the GM's or a later choice in a sheet's configuration stands).
  */
-function opensItemView(sheet: object, document: { id?: string | null, uuid?: string | null }, options: { isFirstRender?: unknown } | undefined): boolean {
-  if (options?.isFirstRender !== true || keptSheets.has(sheet) || !game.settings.get(EDITOR_ID, "openInItemView")) return false;
-  return EntryEditor.openedByUser ?? gestureOn(document);
-}
-
-/** The last click or key press: when, and on what */
-let gesture: { at: number, target: EventTarget | null } | undefined;
-/**
- * Whether the user has just clicked or pressed a key on something that stands for the document (its row in a sheet, a
- * directory or a compendium: an element carrying its id or uuid). A sheet a macro or another module draws after some
- * other click is not one the user opened.
- */
-function gestureOn(document: { id?: string | null, uuid?: string | null }): boolean {
-  if (!gesture || performance.now() - gesture.at > 1500 || !(gesture.target instanceof Element)) return false;
-  const ids = new Set([document.id, document.uuid].filter((id): id is string => !!id));
-  for (let element: Element | null = gesture.target; element; element = element.parentElement)
-    if (element instanceof HTMLElement && Object.values(element.dataset).some(value => !!value && ids.has(value))) return true;
-  return false;
+async function offerAsDefault(types: string[]) {
+  if (!game.user?.isGM || game.settings.get(EDITOR_ID, "defaultSheetOffered")) return;
+  const chosen = foundry.utils.deepClone(game.settings.get("core", "sheetClasses")) as Record<string, Record<string, string> | undefined>;
+  const items = chosen.Item ??= {};
+  let changed = false;
+  for (const type of types) if (!items[type]) { items[type] = SHEET_ID; changed = true; }
+  if (changed) await game.settings.set("core", "sheetClasses", chosen as never);
+  await game.settings.set(EDITOR_ID, "defaultSheetOffered", true);
 }
 
 /** The editor's header button on item, effect and activity sheets (GMs and the document's owners) */
 export function registerEntryEditorControls() {
   // The view the window was last in
   game.settings.register(EDITOR_ID, "view", { scope: "client", config: false, type: String, default: "sentence" });
-  game.settings.register(EDITOR_ID, "openInItemView", { name: "midi-qol-editor.OpenInItemView.Name", hint: "midi-qol-editor.OpenInItemView.Hint",
-    scope: "user", config: true, type: Boolean, default: true });
-  for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, event => { gesture = { at: performance.now(), target: event.target }; }, { capture: true, passive: true });
-  Hooks.on("closeDocumentSheetV2", (app: object) => void keptSheets.delete(app));
-  // dnd5e's activity sheet's close: not among the typed hooks
-  Hooks.on("closeActivitySheet" as never, ((app: object) => void keptSheets.delete(app)) as never);
+  // A sheet for items with activities, chosen like any sheet (an item's sheet configuration); the default at first
+  game.settings.register(EDITOR_ID, "defaultSheetOffered", { scope: "world", config: false, type: Boolean, default: false });
+  // Registered once the game is ready: Foundry takes up registrations made earlier only before its setup, which is
+  // over by the time this module is loaded
+  const registerSheet = () => {
+    const types = itemViewTypes();
+    foundry.applications.apps.DocumentSheetConfig.registerSheet(Item, EDITOR_ID, EntryEditor as never, { types: types as never, label: "midi-qol-editor.Sheet", makeDefault: false });
+    void offerAsDefault(types);
+  };
+  if (game.ready) registerSheet();
+  else Hooks.once("ready", registerSheet);
   // "Edit as overlay" on an item from a compendium: the world's overlay for it, opened as the item it makes
-  setOverlayOpener(overlay => void new EntryEditor(overlay as unknown as EntryDocument, { view: "sentence" }).render({ force: true }));
+  setOverlayOpener(overlay => void itemViewOf(overlay as unknown as EntryDocument).render({ force: true }));
   // A sheet's header button swaps it for the events view of its document, where the sheet was (the editor's swaps back)
   type Sheet = { window: Parameters<typeof headerSwitch>[0]["window"], position: { left?: number | null, top?: number | null }, close(): Promise<unknown> };
   const toEvents = (app: Sheet, document: EntryDocument) => {
     const { left, top } = app.position;
-    const editor = new EntryEditor(document, { view: "sentence", position: { left, top } });
-    // The document's item view already open (the same window id): that one, not a second with its own drafts
-    const open = foundry.applications.instances.get(editor.id);
-    if (open?.rendered) open.bringToFront();
-    else void editor.render({ force: true });
+    // One item view for a document: its sheet, or the one already open (not a second with its own drafts)
+    void itemViewOf(document, { left, top }).render({ force: true, position: { left, top } });
     void app.close();
   };
   const swap = (app: Sheet, document: EntryDocument) => headerSwitch(app, "fa-solid fa-diagram-project", "midi-qol.EntryEditor.ToEvents", () => toEvents(app, document));
   // The rules summary midi draws on the system's sheets opens this view
   setRulesOpener((sheet, document) => toEvents(sheet as unknown as Sheet, document));
-  Hooks.on("renderDocumentSheetV2", (app: foundry.applications.api.DocumentSheetV2.Any, _element: HTMLElement, _context: object, options: { isFirstRender?: boolean }) => {
+  Hooks.on("renderDocumentSheetV2", (app: foundry.applications.api.DocumentSheetV2.Any) => {
     const document = app.document;
-    if (app instanceof EntryEditor || !(document instanceof Item || document instanceof ActiveEffect) || app !== (document as { sheet?: unknown }).sheet || !canEditEntries(document)) return;
-    // An item with no activities (a class, a background, a container) has nothing for the item view to show
-    const shown = !(document instanceof Item) || "activities" in (document.system as object);
-    if (shown && opensItemView(app, document, options)) return toEvents(app as unknown as Sheet, document as unknown as EntryDocument);
+    // A sheet of an item or effect (the system's; the item's other sheet, opened from the item view): the way to the item view
+    if (app instanceof EntryEditor || !(document instanceof Item || document instanceof ActiveEffect) || !isOwnSheet(app, document) || !canEditEntries(document)) return;
     swap(app as unknown as Sheet, document as unknown as EntryDocument);
   });
-  Hooks.on("renderActivitySheet", (app, _element, _context, options) => {
+  Hooks.on("renderActivitySheet", app => {
     const sheet = app as Sheet & { activity?: EntryDocument & { item?: { isOwner?: boolean } } };
     if (!sheet.activity || !canEditEntries(sheet.activity.item)) return;
-    if (opensItemView(sheet, sheet.activity as { id?: string | null, uuid?: string | null }, options)) return toEvents(sheet, sheet.activity);
     swap(sheet, sheet.activity);
   });
   // onClick: Foundry 14's header controls (fvtt-types 13 doesn't have it)

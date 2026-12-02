@@ -15,6 +15,7 @@ export const support: MidiInternals = new Proxy(given, {
   }
 });
 export const {
+  isOwnSheet,
   CONFIG_PARTS,
   actionLabel,
   actionProblems,
