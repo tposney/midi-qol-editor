@@ -1,0 +1,19 @@
+{
+  "name": "midi-qol-editor",
+  "version": "0.1.0",
+  "description": "The item view for Midi QOL: an item's rules, activities and effects read and edited as sentences",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit -p . && node tools/build.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@midi-qol/types": "file:../midi-qol-next/packages/types",
+    "esbuild": "^0.24.0",
+    "fvtt-types": "14.370.0-beta.20261107215328",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.0"
+  }
+}

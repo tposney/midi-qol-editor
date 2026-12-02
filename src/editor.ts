@@ -1,0 +1,26 @@
+import { EntryEditor, registerEntryEditorControls } from "./EntryEditor.js";
+import { registerItemAutomationSection } from "./itemAutomationSection.js";
+import { defineCardServices, registerCardContributors } from "./cardServices.js";
+
+/** The item view's services and contributors, its window on midi's API, its buttons on the sheets */
+export function start() {
+  // The window's partials (its templates name each other)
+  void foundry.applications.handlebars.loadTemplates([
+    "modules/midi-qol-editor/templates/entryPane.hbs",
+    "modules/midi-qol-editor/templates/sentenceRow.hbs",
+    "modules/midi-qol-editor/templates/useBlock.hbs",
+    "modules/midi-qol-editor/templates/launch.hbs",
+    "modules/midi-qol-editor/templates/homePane.hbs",
+    "modules/midi-qol-editor/templates/activityCard.hbs",
+    "modules/midi-qol-editor/templates/cardFields.hbs",
+    "modules/midi-qol-editor/templates/automationNotes.hbs",
+    "modules/midi-qol-editor/templates/settings.hbs",
+    "modules/midi-qol-editor/templates/itemAutomation.hbs",
+    "modules/midi-qol-editor/templates/editorSection.hbs"
+  ]);
+  defineCardServices();
+  registerCardContributors();
+  registerEntryEditorControls();
+  registerItemAutomationSection();
+  (globalThis as unknown as { MidiQOL: { apps: { EntryEditor?: unknown } } }).MidiQOL.apps.EntryEditor = EntryEditor;
+}

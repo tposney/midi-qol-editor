@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    "strict": true,
+    "noImplicitAny": false,
+    "noImplicitThis": false,
+    "moduleResolution": "bundler",
+    "types": ["fvtt-types"],
+    "paths": {
+      "@midi-qol/types": ["../midi-qol-next/packages/types/index.d.ts"],
+      "@midi-qol/editor-support": ["../midi-qol-next/packages/types/dist/module/api/editorSupport.d.ts"],
+      "pixi.js": ["./node_modules/fvtt-types/node_modules/pixi.js"]
+    },
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

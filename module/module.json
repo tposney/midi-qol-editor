@@ -1,0 +1,55 @@
+{
+  "id": "midi-qol-editor",
+  "title": "Midi QOL Editor",
+  "description": "The item view for Midi QOL: everything an item does (its activities, effects and rules) read as sentences in one window and edited there, with recipes, overlays shown as the item they make, and your own named terms. Without it, rules are edited on each sheet with Midi QOL's own form.",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14"
+  },
+  "authors": [
+    {
+      "name": "Tim Posney",
+      "url": "https://github.com/tposney"
+    }
+  ],
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "6.1.0"
+        }
+      }
+    ],
+    "requires": [
+      {
+        "id": "midi-qol",
+        "type": "module",
+        "compatibility": {
+          "minimum": "15.0.0"
+        }
+      }
+    ]
+  },
+  "esmodules": [
+    "midi-qol-editor.js"
+  ],
+  "styles": [
+    "styles/editor.css"
+  ],
+  "license": "LICENSE",
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "fr",
+      "name": "Français",
+      "path": "lang/fr.json"
+    }
+  ]
+}
