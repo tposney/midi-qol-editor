@@ -14,7 +14,7 @@ import { entryRoot, type EntryDocument, type View, VIEWS, type OverlayShow, OVER
 import { load, homeOf, relabelActivities, dirty, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave } from "./entryEditorHomes.js";
 import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overlayEditable, overlayContext } from "./entryEditorOverlay.js";
 import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown } from "./entryEditorView.js";
-import { effectEditorContext, readChanges, settingsContext, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, areaGroupsOf, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
+import { effectEditorContext, readChanges, settingsContext, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, addAreaRule, convertFirstForm, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
 import { editorSections } from "./midi.js";
 import { CHANGE_OFFERS } from "./useChangeOffers.js";
 import { readSections, saveSections, sectionContext, sectionProblems, sectionView, SECTION_PART, SECTION_TEMPLATE } from "./entryEditorSections.js";
@@ -148,7 +148,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       addOnUse: EntryEditor.#onAddOnUse,
       addTrigger: EntryEditor.#onAddTrigger,
       removeOnUse: EntryEditor.#onRemoveOnUse,
-      removeAreaGroup: EntryEditor.#onRemoveAreaGroup,
+      convertAreaRules: EntryEditor.#onConvertAreaRules,
       confirmEffect: EntryEditor.#onConfirmEffect,
       removeEffect: EntryEditor.#onRemoveEffect,
       removeChange: EntryEditor.#onRemoveChange,
@@ -456,26 +456,23 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.render();
   }
 
+  /** Something the area does: a rule of the activity at the area's events, opened to be edited */
   static #onAddAreaGroup(this: EntryEditor, _event: Event, target: HTMLElement) {
     const at = Number(target.dataset.home ?? this.ed.at);
     const h = this.ed.homes[at];
     if (!h?.card) return;
-    const groups = areaGroupsOf(this.ed, h);
-    const others = [...((editedItem(this.ed)?.system as { activities?: Iterable<{ id: string, identifier?: string }> } | undefined)?.activities ?? [])]
-      .filter(a => a.id !== (h.document as { id?: string }).id);
-    groups.push({ kind: "use", targetId: others[0] ? others[0].identifier || others[0].id : "new", triggers: ["entry", "turnEnd"] });
-    h.card.area!.enabled = true;
-    this.ed.cardOpen = at;
-    this.ed.cardField = `area.${groups.length - 1}`;
-    this.ed.cardPlace = "area";
+    const added = addAreaRule(this.ed, h);
+    this.ed.at = at;
+    if (added >= 0) this.ed.selected = added;
+    this.ed.cardOpen = this.ed.cardField = this.ed.cardPlace = undefined;
     this.render();
   }
 
-  static #onRemoveAreaGroup(this: EntryEditor, _event: Event, target: HTMLElement) {
+  /** The area's rules still in their first form become rules of the activity */
+  static #onConvertAreaRules(this: EntryEditor, _event: Event, target: HTMLElement) {
     const h = this.ed.homes[Number(target.dataset.home ?? this.ed.at)];
     if (!h?.card) return;
-    areaGroupsOf(this.ed, h).splice(Number(target.dataset.index), 1);
-    this.ed.cardOpen = this.ed.cardField = this.ed.cardPlace = undefined;
+    convertFirstForm(this.ed, h);
     this.render();
   }
 

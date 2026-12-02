@@ -42,8 +42,8 @@
         <div class="midi-qol-activity-region-line"><button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{region.home}}" data-field="area" data-place="area">{{region.text}}</button>{{#with (lookup changedChips "area")}}<span class="midi-qol-view-was" data-tooltip="{{localize "midi-qol.ItemView.WasTip"}}"><s>{{was}}</s>{{#if revert}} <button type="button" class="midi-qol-entry-edit" data-action="overlayRemoveChange" data-index="{{index}}" data-tooltip="{{localize "midi-qol.Overlay.Part.Remove"}}" aria-label="{{localize "midi-qol.Overlay.Part.Remove"}}"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}</span>{{/with}}
             <button type="button" class="midi-qol-branch-add" data-action="addAreaGroup" data-home="{{region.home}}" data-tooltip="{{localize "midi-qol.EntryEditor.Activity.Area.add"}}" aria-label="{{localize "midi-qol.EntryEditor.Activity.Area.add"}}"><i class="fa-solid fa-plus"></i></button></div>
         <ul>
-            {{#each region.groups}}<li><button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="area.{{index}}" data-place="area">{{text}}</button></li>{{/each}}
-            {{#each region.other}}<li>{{this}}</li>{{/each}}
+            {{#each region.firstForm}}<li>{{this}}</li>{{/each}}
+            {{#if region.firstForm.length}}<li><button type="button" class="midi-qol-entry-chip builtin" data-action="convertAreaRules" data-home="{{region.home}}">{{localize "midi-qol.EntryEditor.Activity.Area.convert"}}</button></li>{{/if}}
             {{#each region.dnd5e}}<li>{{this}}</li>{{/each}}
         </ul>
         {{#if (eq popover.place "area")}}

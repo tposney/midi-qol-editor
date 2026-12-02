@@ -14,7 +14,6 @@ export function chipFields(fields: Record<string, unknown>, field: string): Reco
   if (field === "weapon") return { weapon: fields.weapon };
   if (field === "trigger") return { trigger: fields.trigger };
   if (field.startsWith("onuse.")) return { onUse: fields.onUse };
-  if (field.startsWith("area.")) return { areaGroup: fields.areaGroup };
   if (field === "save") return { save: fields.save };
   if (field === "dc") return fields.save ? { save: fields.save } : { check: fields.check };
   if (field === "check") return { check: fields.check };

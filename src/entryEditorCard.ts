@@ -4,12 +4,12 @@ import { chipFields } from "./entryEditorFields.js";
 import { optionList } from "./midi.js";
 import { activityCardContributor, basicsFieldDefs, contributedActivityCard, effectPresetDefs, targetPresetDefs, type BasicsFieldDef } from "./cardServices.js";
 import { configOptions, type ConfigField } from "./midi.js";
-import { mainBranch, newEffectData, basicsUpdate, type Basics, type BasicsWhere, AREA_TRIGGERS, areaGroups, areaSaveActivity, areaView, editedRegion, type AreaGroup, editedWeapon, SEEN_PRESETS, weaponUpdate, type DamagePart, hasTrigger, TRIGGER_DISPOSITIONS, TRIGGER_ROLL_AS, TRIGGER_TARGETS, type TriggerEdits, convertActivity, editedTargeting, FROM_YOU_SHAPES, moveBranchEntry, POINT_SHAPES, ROLL_KINDS, TARGET_PRESETS, targetingUpdate, targetPreset, type RollKind, type TargetPreset, type Targeting, activityCard, activityUpdate, isBranchEntry, partFormula, type ActivityData, type BuiltInPart, type CardText } from "./activityCard.js";
+import { mainBranch, newEffectData, basicsUpdate, type Basics, type BasicsWhere, AREA_EVENTS, areaSaveActivity, areaView, editedRegion, firstFormEntries, editedWeapon, SEEN_PRESETS, weaponUpdate, type DamagePart, hasTrigger, TRIGGER_DISPOSITIONS, TRIGGER_ROLL_AS, TRIGGER_TARGETS, type TriggerEdits, convertActivity, editedTargeting, FROM_YOU_SHAPES, moveBranchEntry, POINT_SHAPES, ROLL_KINDS, TARGET_PRESETS, targetingUpdate, targetPreset, type RollKind, type TargetPreset, type Targeting, activityCard, activityUpdate, isBranchEntry, partFormula, type ActivityData, type BuiltInPart, type CardText } from "./activityCard.js";
 import { support, onUseMacroOptions } from "./midi.js";
 import { changeOffersFor } from "./useChangeOffers.js";
 import { type Home, changeLabel, effectSummary, isActivity, type EditorState } from "./entryEditorState.js";
 import { cardMacros } from "./entryEditorView.js";
-import { editedItem, entryForSave } from "./entryEditorHomes.js";
+import { draftOf, editedItem, entryForSave } from "./entryEditorHomes.js";
 
 /* The entry editor's activity card, item settings and effect changes: functions of its state (entryEditorState.ts) */
 
@@ -278,8 +278,9 @@ export function cardContext(ed: EditorState, h: Home, at: number) {
   // What the open chip can be made to differ by a rule ("in some cases")
   const sometimes = (field: string | undefined) => changeOffersFor(field).map(offer => ({ id: offer.id, home: at, part: field?.startsWith("part.") ? Number(field.slice(5)) : 0, label: i18n(`midi-qol.ItemView.Sometimes.${offer.id}`) }));
   const all = ed.cardField === "all" || !ed.cardField;
-  const area = areaView(data, text);
-  const region = area ? { text: area.text, groups: area.groups.map((g, index) => ({ text: g, index, home: at })), other: area.other, dnd5e: area.dnd5e, home: at } : undefined;
+  // The area's own rules are the activity's rows; only those still in their first form are said here (and offered as rules)
+  const area = areaView({ ...data, midiEntries: [] }, text);
+  const region = area ? { text: area.text, firstForm: area.rules, dnd5e: area.dnd5e, home: at } : undefined;
   // An activity an area runs: its targets and timing are the area's
   const runByArea = !!h.runByArea;
   return { home: at, runByArea, onUse: onUseRows(ed, at), when: model.when.map(chip), branches, basics: runByArea ? undefined : basics, targeting: model.targeting && !runByArea ? chip(model.targeting) : undefined,
@@ -500,46 +501,45 @@ export function newEffectContext(ed: EditorState, data: ActivityData) {
   };
 }
 
-/** The area's fields: whether it acts, attached to, who, once per turn; each group's (what it does, when) */
-export function areaContext(ed: EditorState, data: ActivityData) {
+/** The area's fields: whether it acts, attached to, who, once per turn */
+export function areaContext(_ed: EditorState, data: ActivityData) {
   const rb = data.regionBehavior;
   const option = (value: string, label: string, selected: boolean) => ({ value, label, selected });
-  const activities = [...((editedItem(ed)?.system as { activities?: Iterable<{ id: string, identifier?: string, name?: string, type?: string }> } | undefined)?.activities ?? [])];
-  const self = (ed.homes[ed.cardOpen ?? ed.at]?.document as { id?: string } | undefined)?.id;
-  const effects = [...(editedItem(ed)?.effects ?? [])].filter(e => !(e as { transfer?: boolean }).transfer);
-  const groups = areaGroups(rb?.rules ?? []).groups;
-  const at = ed.cardField?.startsWith("area.") ? Number(ed.cardField.slice(5)) : -1;
-  const group = groups[at];
   return {
     area: {
       lingers: !!rb?.enabled,
       attach: ["default", "caster", "target"].map(v => option(v, i18n(`midi-qol.EntryEditor.Activity.Area.attach.${v}`), (rb?.attachToken ?? "default") === v)),
       who: [["-1", "Target.who.enemys"], ["0", "Area.who.anyone"], ["1", "Target.who.allys"]].map(([v, l]) => option(v, i18n(`midi-qol.EntryEditor.Activity.${l}`), String(rb?.dispositionFilter ?? -1) === v)),
       once: rb?.oncePerTurn ?? true
-    },
-    areaGroup: group ? {
-      index: at,
-      kinds: ["use", "whileIn"].map(k => option(k, i18n(`midi-qol.EntryEditor.Activity.Area.kind.${k}`), group.kind === k)),
-      isUse: group.kind === "use",
-      targets: group.kind === "use"
-        ? [...activities.filter(a => a.id !== self).map(a => option(a.identifier || a.id, a.name || a.id, [a.identifier, a.id].includes(group.targetId))),
-          option("new", i18n("midi-qol.EntryEditor.Activity.Area.newSave"), group.targetId === "new")]
-        : effects.map(e => option(e.id!, e.name, e.id === group.targetId)),
-      triggers: group.kind === "use" ? AREA_TRIGGERS.map(tr => ({ value: tr, checked: group.triggers.includes(tr),
-        short: i18n(`midi-qol.EntryEditor.Activity.Area.short.${tr}`), hint: i18n(`midi-qol.EntryEditor.Activity.Region.trigger.${tr}`),
-        icon: ({ entry: "fa-right-to-bracket", turnStart: "fa-hourglass-start", turnEnd: "fa-hourglass-end", exit: "fa-right-from-bracket" } as Record<string, string>)[tr] ?? "fa-circle" })) : undefined
-    } : undefined
+    }
   };
 }
 
-/** The area's groups as edited so far (from the activity's rules the first time) */
-export function areaGroupsOf(ed: EditorState, h: Home): AreaGroup[] {
-  if (!h.card) return [];
-  if (!h.card.area?.groups) {
-    const split = areaGroups(activitySource(ed, h).regionBehavior?.rules ?? []);
-    h.card.area = { ...(h.card.area ?? {}), groups: split.groups, other: split.other };
-  }
-  return h.card.area!.groups!;
+/** The activity's area rules still in their first form become its own rules (drafts; the first form is emptied at Save) */
+export function convertFirstForm(ed: EditorState, h: Home): void {
+  if (!h.card || h.card.area?.converted) return;
+  const rules = activitySource(ed, h).regionBehavior?.rules ?? [];
+  const taken = new Set(h.drafts.map(d => d.entry.id));
+  for (const entry of firstFormEntries(rules, taken)) h.drafts.push(draftOf(ed, entry as never));
+  h.card.area = { ...(h.card.area ?? {}), converted: true };
+}
+
+/**
+ * Something the area does, as a rule of the activity: another of the item's activities used on a creature that enters
+ * the area or ends its turn in it. With no other activity, a save is made for it at Save.
+ */
+export function addAreaRule(ed: EditorState, h: Home): number {
+  if (!h.card) return -1;
+  convertFirstForm(ed, h);
+  const self = (h.document as { id?: string }).id;
+  const others = [...((editedItem(ed)?.system as { activities?: Iterable<{ id: string, identifier?: string }> } | undefined)?.activities ?? [])].filter(a => a.id !== self);
+  const newSave = others.length ? undefined : h.card.area?.newSave ?? foundry.utils.randomID();
+  const taken = new Set(h.drafts.map(d => d.entry.id));
+  let n = 1;
+  while (taken.has(`area-${n}`)) n += 1;
+  h.drafts.push(draftOf(ed, { id: `area-${n}`, on: [AREA_EVENTS.entry, AREA_EVENTS.turnEnd], do: [{ type: "use", activity: newSave ?? (others[0].identifier || others[0].id) }] }));
+  h.card.area = { ...(h.card.area ?? {}), enabled: true, ...(newSave ? { newSave } : {}) };
+  return h.drafts.length - 1;
 }
 
 /** An activity's choices as rows of fields: id, label, what is chosen, how many, a list's options */
@@ -581,19 +581,18 @@ export function homeChoicesFromFields(data: Record<string, unknown>, json: strin
   return JSON.stringify(next, null, 2);
 }
 
-/** The area's update on save: the region behaviour, and a save activity made for it where a group asks for "a new save" */
+/** The area's update on save: its settings (its first form emptied once read as rules), and a save activity made for a rule added with nothing to use */
 export function areaUpdates(ed: EditorState, h: Home): { activity: Record<string, unknown>, newActivity?: Record<string, unknown> } {
   if (!h.card?.area) return { activity: {} };
   const source = activitySource(ed, h);
   const region = editedRegion(source.regionBehavior, h.card.area);
   let newActivity: Record<string, unknown> | undefined;
-  if (region.rules?.some(r => r.targetId === "new")) {
+  const id = h.card.area.newSave;
+  if (id && h.drafts.some(d => JSON.stringify(entryForSave(d).do ?? []).includes(`"${id}"`))) {
     const item = editedItem(ed);
-    const id = foundry.utils.randomID();
     newActivity = areaSaveActivity(id, game.i18n?.format("midi-qol.EntryEditor.Activity.Area.saveName", { name: item?.name ?? "" }) ?? "Save", !!item && String(item.type) === "spell");
-    region.rules = region.rules.map(r => r.targetId === "new" ? { ...r, targetId: id } : r);
   }
-  if (JSON.stringify(region) === JSON.stringify({ enabled: false, attachToken: "default", dispositionFilter: -1, oncePerTurn: true, rules: [], ...(source.regionBehavior ?? {}) })) return { activity: {} };
+  if (!newActivity && JSON.stringify(region) === JSON.stringify({ enabled: false, attachToken: "default", dispositionFilter: -1, oncePerTurn: true, ...(source.regionBehavior ?? {}) })) return { activity: {} };
   return { activity: { regionBehavior: region }, ...(newActivity ? { newActivity } : {}) };
 }
 
@@ -753,18 +752,6 @@ export function readCard(ed: EditorState, data: Record<string, unknown>) {
       ...("card.area.attach" in data ? { attach: String(data["card.area.attach"]) } : {}),
       ...("card.area.who" in data ? { who: Number(data["card.area.who"]) } : {}),
       ...("card.area.once" in data ? { oncePerTurn: !!data["card.area.once"] } : {}) };
-  }
-  if ("card.area.g.kind" in data) {
-    const groups = areaGroupsOf(ed, h);
-    const index = ed.cardField?.startsWith("area.") ? Number(ed.cardField.slice(5)) : -1;
-    const group = groups[index];
-    if (group) {
-      const kind = String(data["card.area.g.kind"]) as AreaGroup["kind"];
-      const targetId = String(data["card.area.g.target"] ?? "");
-      groups[index] = kind !== group.kind
-        ? kind === "use" ? { kind, targetId: "new", triggers: ["entry", "turnEnd"] } : { kind, targetId: [...(editedItem(ed)?.effects ?? [])][0]?.id ?? "" }
-        : kind === "use" ? { kind, targetId, triggers: AREA_TRIGGERS.filter(tr => !!data[`card.area.g.trigger.${tr}`]) } : { kind, targetId };
-    }
   }
   if ("card.new.what" in data) {
     const what = String(data["card.new.what"] ?? "");

@@ -165,6 +165,8 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
     if (!data) continue;
     for (const key of ["regionBehavior", "regionBarrier", "midiProperties", "otherActivityId", "useConditionText", "activation"])
       data[key] = plain((h.document as unknown as Record<string, unknown>)[key]);
+    // Its first-form area rules read into its rules (not yet saved): no longer the area's own
+    if (h.card?.area?.converted && data.regionBehavior && typeof data.regionBehavior === "object") (data.regionBehavior as { rules?: unknown[] }).rules = [];
   }
   const item = behaviourItem(stored);
   const drafts = (kind: EntryHome, id?: string) => ed.homes[homeAt(kind, id)]?.drafts.map(d => entryForSave(d)) ?? [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaGroups, areaRules, areaSaveActivity, basicsUpdate, NEW_KINDS, newActivityData, onUseString, parseOnUse } from "../src/activityCard.js";
+import { areaEntries, areaUses, areaSaveActivity, editedRegion, firstFormEntries, basicsUpdate, NEW_KINDS, newActivityData, onUseString, parseOnUse } from "../src/activityCard.js";
 import { triggerText, triggerUpdate, weaponUpdate } from "../src/activityCard.js";
 import { MIDI_EFFECT_PRESETS, signed } from "../src/effectPresets.js";
 import { activityEffects, editedTargeting, mainBranch, newEffectData, targetingText, targetingUpdate, targetPreset } from "../src/activityCard.js";
@@ -126,15 +126,20 @@ describe("activity cards", () => {
     expect(effect.flags["midi-qol"].entries[0]).toMatchObject({ on: "turnEnd", do: [{ type: "save", applying: true, then: [{ type: "end" }] }] });
   });
 
-  it("area rules: grouped (an activity's triggers; an effect while inside) and written back unchanged", () => {
-    const rules = [
-      { trigger: "entry", action: "useActivity", targetId: "save" }, { trigger: "turnEnd", action: "useActivity", targetId: "save" },
-      { trigger: "entry", action: "applyEffect", targetId: "slow" }, { trigger: "exit", action: "removeEffect", targetId: "slow" },
-      { trigger: "turnStart", action: "applyEffect", targetId: "odd" }];
-    const { groups, other } = areaGroups(rules);
-    expect(groups).toEqual([{ kind: "use", targetId: "save", triggers: ["entry", "turnEnd"] }, { kind: "whileIn", targetId: "slow" }]);
-    expect(other).toEqual([{ trigger: "turnStart", action: "applyEffect", targetId: "odd" }]);
-    expect(areaRules(groups, other)).toEqual(rules);
+  it("area rules: the activity's rules at the area's events, with those still in their first form read as the same", () => {
+    const first = [
+      { trigger: "entry", action: "useActivity", targetId: "save" }, { trigger: "turnEnd", action: "applyEffect", targetId: "slow" },
+      { trigger: "exit", action: "removeEffect", targetId: "slow" }, { trigger: "midnight", action: "useActivity", targetId: "save" }, { trigger: "entry", action: "useActivity", targetId: "" }];
+    expect(firstFormEntries(first, new Set(["area-1"]))).toEqual([
+      { id: "area-2", on: "area.entered", do: [{ type: "use", activity: "save" }] },
+      { id: "area-3", on: "area.turnEnd", do: [{ type: "effect", mode: "apply", what: "slow", to: "target" }] },
+      { id: "area-4", on: "area.left", do: [{ type: "effect", mode: "remove", what: "slow", to: "target" }] }]);
+    const data = { regionBehavior: { enabled: true, rules: first },
+      midiEntries: [{ id: "a", on: ["area.entered", "area.turnEnd"], do: [{ type: "use", activity: "burn" }] }, { id: "b", on: "use.hit", do: [{ type: "use", activity: "other" }] }] };
+    expect(areaEntries(data).map(entry => entry.triggers)).toEqual([["entry", "turnEnd"], ["entry"], ["turnEnd"], ["exit"]]);
+    expect(areaUses(data)).toEqual([{ trigger: "entry", activity: "burn" }, { trigger: "turnEnd", activity: "burn" }, { trigger: "entry", activity: "save" }]);
+    expect(editedRegion({ enabled: true, rules: first }, { converted: true, who: 0 })).toMatchObject({ enabled: true, dispositionFilter: 0, rules: [] });
+    expect(editedRegion({ enabled: true, rules: first }, { who: 0 }).rules).toEqual(first);
     expect(areaSaveActivity("a1", "Area Save", true)).toMatchObject({ type: "save", midiProperties: { automationOnly: true, confirmTargets: "never" } });
   });
 
@@ -170,7 +175,9 @@ describe("activity cards", () => {
       expect(card.branches.length, kind).toBeGreaterThan(0);
     }
     const area = newActivityData("area", ids, { name: "Probe", spell: true });
-    expect((area.activities[0] as any).regionBehavior.rules).toEqual([{ trigger: "entry", action: "useActivity", targetId: "s1" }, { trigger: "turnEnd", action: "useActivity", targetId: "s1" }]);
+    expect((area.activities[0] as any).regionBehavior).toMatchObject({ enabled: true });
+    expect((area.activities[0] as any).regionBehavior.rules).toBeUndefined();
+    expect((area.activities[0] as any).midiEntries).toEqual([{ id: "area-1", on: ["area.entered", "area.turnEnd"], do: [{ type: "use", activity: "s1" }] }]);
     expect((area.activities[1] as any).midiProperties.automationOnly).toBe(true);
     expect(newActivityData("self", ids, { name: "Probe", spell: false }).effects[0]).toMatchObject({ _id: "e1", transfer: false });
   });

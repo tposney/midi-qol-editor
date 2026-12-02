@@ -44,8 +44,10 @@ export interface ActivityData {
   activity?: { id?: string };
   /** The item's spell level (0: a cantrip), when it is a spell: how its damage scales */
   spellLevel?: number;
-  /** midi's region rules for the area it makes */
-  regionBehavior?: { enabled?: boolean, attachToken?: string, dispositionFilter?: number, oncePerTurn?: boolean, rules?: { trigger: string, action: string, targetId: string }[] };
+  /** midi's settings for the area it makes; `rules`: what it does in its first form (now the activity's rules at the area's events) */
+  regionBehavior?: { enabled?: boolean, attachToken?: string, dispositionFilter?: number, oncePerTurn?: boolean, rules?: RegionRule[] };
+  /** The activity's own rules (its area's among them) */
+  midiEntries?: unknown[];
   /** dnd5e's region behaviours (an effect applied while inside) */
   behaviors?: { type: string, config?: { effects?: string[] } }[];
   /** The area it makes, worded ("15 ft emanation"), when it makes one */
@@ -254,35 +256,36 @@ function effects(data: ActivityData, t: CardText, filter: (onSave: boolean) => b
   return (data.effects ?? []).filter(e => filter(!!e.onSave)).map(e => ({ kind: "effect" as const, field: `effect.${e._id}`, text: t.effectName(e._id) }));
 }
 
-/** The area's rules, grouped by what they do: "an enemy that enters it or ends its turn in it: uses Spirit Guardians Save" */
+/** The area's rules in words: "an enemy that enters it or ends its turn in it: uses Spirit Guardians Save" */
 export function cardRegion(data: ActivityData, t: CardText): CardRegion | undefined {
   const view = areaView(data, t);
-  if (!view || (!view.groups.length && !view.other.length && !view.dnd5e.length)) return undefined;
-  return { text: view.text, rules: [...view.groups, ...view.other, ...view.dnd5e] };
+  if (!view || (!view.rules.length && !view.dnd5e.length)) return undefined;
+  return { text: view.text, rules: [...view.rules, ...view.dnd5e] };
 }
 
 /** The area's wording: what it is, each group of rules, rules no group describes, dnd5e's own effects while inside */
-export function areaView(data: ActivityData, t: CardText): { text: string, groups: string[], other: string[], dnd5e: string[] } | undefined {
+export function areaView(data: ActivityData, t: CardText): { text: string, rules: string[], dnd5e: string[] } | undefined {
   const rb = data.regionBehavior;
   const dnd5e = (data.behaviors ?? []).filter(b => b.type === "applyActiveEffect").flatMap(b => b.config?.effects ?? []).map(uuid => t.documentName(uuid) ?? "?");
-  // Only an area that acts on creatures (midi's rules, or dnd5e's effects while inside) reads as one
+  // Only an area that acts on creatures (its rules, or dnd5e's effects while inside) reads as one
   if (!rb?.enabled && !dnd5e.length) return undefined;
-  const rules = rb?.enabled ? rb.rules ?? [] : [];
   const area = data.areaLabel || t.say("Activity.Region.anArea");
   const attached = rb?.enabled && rb.attachToken === "caster" ? t.say("Activity.Region.attachedCaster") : rb?.enabled && rb.attachToken === "target" ? t.say("Activity.Region.attachedTarget") : "";
   const who = t.say(`Activity.Region.who.${rb?.dispositionFilter === 1 ? "ally" : rb?.dispositionFilter === 0 ? "any" : "enemy"}`);
   const or = t.say("Activity.Region.or");
-  const { groups, other } = areaGroups(rules);
-  const groupText = (g: AreaGroup) => g.kind === "use"
-    ? t.say("Activity.Region.rule", { who, when: g.triggers.map(tr => t.say(`Activity.Region.trigger.${tr}`)).join(` ${or} `),
-      does: t.say("Activity.Region.action.useActivity", { what: t.activityName(g.targetId) ?? g.targetId }) }) + (rb?.oncePerTurn ? ` ${t.say("Activity.Region.oncePerTurn")}` : "")
-    : t.say("Activity.Region.whileIn", { effects: t.effectName(g.targetId) });
-  const ruleText = (r: RegionRule) => t.say("Activity.Region.rule", { who, when: AREA_TRIGGERS.includes(r.trigger) ? t.say(`Activity.Region.trigger.${r.trigger}`) : r.trigger,
-    does: t.say(`Activity.Region.action.${r.action}`, { what: r.action === "useActivity" ? t.activityName(r.targetId) ?? r.targetId : t.effectName(r.targetId) }) });
-  return {
-    text: t.say("Activity.Region.makes", { area, attached }),
-    groups: groups.map(groupText), other: other.map(ruleText), dnd5e: dnd5e.length ? [t.say("Activity.Region.whileIn", { effects: dnd5e.join(", ") })] : []
-  };
+  const rules: string[] = [];
+  for (const entry of rb?.enabled ? areaEntries(data) : []) {
+    const when = AREA_TRIGGERS.filter(trigger => entry.triggers.includes(trigger)).map(trigger => t.say(`Activity.Region.trigger.${trigger}`)).join(` ${or} `);
+    for (const action of entry.do) {
+      const does = action.type === "use" && typeof action.activity === "string" ? t.say("Activity.Region.action.useActivity", { what: t.activityName(action.activity) ?? action.activity })
+        : action.type === "effect" && typeof action.what === "string" && (action.mode === "apply" || action.mode === "remove")
+          ? t.say(`Activity.Region.action.${action.mode === "apply" ? "applyEffect" : "removeEffect"}`, { what: t.effectName(action.what) }) : undefined;
+      if (does) rules.push(t.say("Activity.Region.rule", { who, when, does }) + (action.type === "use" && rb?.oncePerTurn ? ` ${t.say("Activity.Region.oncePerTurn")}` : ""));
+    }
+  }
+  // Whom it acts on and how often: the area's settings, said with it
+  const acts = rb?.enabled ? t.say(`Activity.Region.acts.${rb.dispositionFilter === 1 ? "ally" : rb.dispositionFilter === 0 ? "any" : "enemy"}`) + (rb.oncePerTurn === false ? "" : t.say("Activity.Region.actsOnce")) : "";
+  return { text: t.say("Activity.Region.makes", { area, attached: `${attached}${acts}` }), rules, dnd5e: dnd5e.length ? [t.say("Activity.Region.whileIn", { effects: dnd5e.join(", ") })] : [] };
 }
 
 /** What the activity does by itself, by branch */
@@ -696,42 +699,50 @@ export function effectAction(added: NewEffect): EntryAction {
   return { type: "effect", mode: "apply", what: added._id, to: "target" };
 }
 
-/* Lingering areas (the sentence view's area line): midi's region rules read and written as groups */
+/* Lingering areas: what an area does is the activity's rules at the area's events (midi's area.entered, area.left, area.turnStart, area.turnEnd) */
 
+/** A rule in the first form (regionBehavior.rules), read as a rule at the area's events */
 export interface RegionRule { trigger: string, action: string, targetId: string }
-/** "use": run an activity at these triggers; "whileIn": an effect applied on entering, removed on leaving */
-export type AreaGroup = { kind: "use", targetId: string, triggers: string[] } | { kind: "whileIn", targetId: string };
 export const AREA_TRIGGERS = ["entry", "turnStart", "turnEnd", "exit"];
+/** The area's events, by the trigger each is said as */
+export const AREA_EVENTS: Readonly<Record<string, string>> = { entry: "area.entered", turnStart: "area.turnStart", turnEnd: "area.turnEnd", exit: "area.left" };
+const TRIGGER_OF: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(AREA_EVENTS).map(([trigger, event]) => [event, trigger]));
 
-/** The rules as groups; rules no group describes are kept as they are */
-export function areaGroups(rules: readonly RegionRule[]): { groups: AreaGroup[], other: RegionRule[] } {
-  const groups: AreaGroup[] = [];
-  const other: RegionRule[] = [];
-  const used = new Set<RegionRule>();
-  for (const rule of rules) {
-    if (used.has(rule)) continue;
-    if (rule.action === "useActivity") {
-      let group = groups.find((g): g is Extract<AreaGroup, { kind: "use" }> => g.kind === "use" && g.targetId === rule.targetId);
-      if (!group) groups.push(group = { kind: "use", targetId: rule.targetId, triggers: [] });
-      if (!group.triggers.includes(rule.trigger)) group.triggers.push(rule.trigger);
-      used.add(rule);
-    } else if (rule.action === "applyEffect" && rule.trigger === "entry") {
-      const removal = rules.find(r => !used.has(r) && r !== rule && r.action === "removeEffect" && r.trigger === "exit" && r.targetId === rule.targetId);
-      if (removal) { groups.push({ kind: "whileIn", targetId: rule.targetId }); used.add(rule); used.add(removal); }
-      else { other.push(rule); used.add(rule); }
-    } else { other.push(rule); used.add(rule); }
+type AreaAction = { type?: string, activity?: unknown, mode?: unknown, what?: unknown, to?: unknown };
+/** A rule at the area's events: its triggers and what it does */
+export interface AreaEntry { triggers: string[], do: AreaAction[] }
+
+/** First-form rules as the rules midi reads them as (its regionRuleEntries.ts): ids `area-<n>` not among `taken` */
+export function firstFormEntries(rules: readonly RegionRule[] | undefined, taken: ReadonlySet<string> = new Set()): { id: string, on: string, do: Record<string, unknown>[] }[] {
+  const entries: { id: string, on: string, do: Record<string, unknown>[] }[] = [];
+  let n = 0;
+  for (const rule of rules ?? []) {
+    const on = AREA_EVENTS[rule?.trigger];
+    if (!on || !rule.targetId) continue;
+    const action = rule.action === "useActivity" ? { type: "use", activity: rule.targetId }
+      : rule.action === "applyEffect" ? { type: "effect", mode: "apply", what: rule.targetId, to: "target" }
+      : rule.action === "removeEffect" ? { type: "effect", mode: "remove", what: rule.targetId, to: "target" } : undefined;
+    if (!action) continue;
+    do { n += 1; } while (taken.has(`area-${n}`));
+    entries.push({ id: `area-${n}`, on, do: [action] });
   }
-  return { groups, other };
+  return entries;
 }
 
-/** The groups (and the rules kept as they were) written back as rules */
-export function areaRules(groups: readonly AreaGroup[], other: readonly RegionRule[] = []): RegionRule[] {
-  const rules: RegionRule[] = [];
-  for (const group of groups) {
-    if (group.kind === "use") for (const trigger of AREA_TRIGGERS.filter(t => group.triggers.includes(t))) rules.push({ trigger, action: "useActivity", targetId: group.targetId });
-    else rules.push({ trigger: "entry", action: "applyEffect", targetId: group.targetId }, { trigger: "exit", action: "removeEffect", targetId: group.targetId });
-  }
-  return [...rules, ...other];
+/** The activity's rules at its area's events: its own, and those its first form is read as */
+export function areaEntries(data: Pick<ActivityData, "midiEntries" | "regionBehavior">): AreaEntry[] {
+  const own = (Array.isArray(data.midiEntries) ? data.midiEntries : []) as { on?: unknown, do?: unknown }[];
+  const all = [...own, ...firstFormEntries(data.regionBehavior?.rules)];
+  return all.flatMap(entry => {
+    const triggers = [entry?.on].flat().map(on => TRIGGER_OF[String(on)]).filter(Boolean);
+    return triggers.length && Array.isArray(entry.do) ? [{ triggers, do: entry.do as AreaAction[] }] : [];
+  });
+}
+
+/** The activities the area's rules use: [trigger, activity] for each */
+export function areaUses(data: Pick<ActivityData, "midiEntries" | "regionBehavior">): { trigger: string, activity: string }[] {
+  return areaEntries(data).flatMap(entry => entry.do.flatMap(action => action.type === "use" && typeof action.activity === "string" && action.activity
+    ? entry.triggers.map(trigger => ({ trigger, activity: action.activity as string })) : []));
 }
 
 /** A save activity the area runs, made for it: never offered on its own, never asking */
@@ -748,21 +759,22 @@ export function areaSaveActivity(id: string, name: string, spell: boolean): Reco
   };
 }
 
-/** The area chip's edits; groups as edited (a "new" target: a save activity made for the area when saved) */
-export interface AreaEdits { enabled?: boolean, attach?: string, who?: number, oncePerTurn?: boolean, groups?: AreaGroup[], other?: RegionRule[] }
+/** The area chip's edits: its settings. `newSave`: the id of a save activity to make for it when saved (a rule added with nothing to use) */
+export interface AreaEdits { enabled?: boolean, attach?: string, who?: number, oncePerTurn?: boolean, newSave?: string,
+  /** Its first-form rules were read into the activity's rules: the first form is emptied */
+  converted?: boolean }
 
 /** The activity's region behaviour after the area's edits */
 export function editedRegion(rb: ActivityData["regionBehavior"], edits: AreaEdits | undefined): NonNullable<ActivityData["regionBehavior"]> {
-  const current = { enabled: false, attachToken: "default", dispositionFilter: -1, oncePerTurn: true, rules: [] as RegionRule[], ...(rb ?? {}) };
+  const current = { enabled: false, attachToken: "default", dispositionFilter: -1, oncePerTurn: true, ...(rb ?? {}) };
   if (!edits) return current;
-  const split = areaGroups(current.rules ?? []);
   return {
     ...current,
     ...(edits.enabled !== undefined ? { enabled: edits.enabled } : {}),
     ...(edits.attach !== undefined ? { attachToken: edits.attach } : {}),
     ...(edits.who !== undefined ? { dispositionFilter: edits.who } : {}),
     ...(edits.oncePerTurn !== undefined ? { oncePerTurn: edits.oncePerTurn } : {}),
-    rules: areaRules(edits.groups ?? split.groups, edits.other ?? split.other)
+    ...(edits.converted ? { rules: [] } : {})
   };
 }
 
@@ -844,8 +856,8 @@ export function newActivityData(kind: NewKind, ids: { activity: string, effect: 
     case "area": return {
       activities: [
         { ...base, type: "utility", name: item.name, target: { override: true, affects: { type: "creature" }, template: { type: "sphere", size: "20", units: "ft" } }, range: { override: true, units: "ft", value: "60" },
-          duration: { override: true, value: "1", units: "minute", concentration: item.spell }, regionBehavior: { enabled: true, attachToken: "default", dispositionFilter: -1, oncePerTurn: true,
-            rules: areaRules([{ kind: "use", targetId: ids.save, triggers: ["entry", "turnEnd"] }]) } },
+          duration: { override: true, value: "1", units: "minute", concentration: item.spell }, regionBehavior: { enabled: true, attachToken: "default", dispositionFilter: -1, oncePerTurn: true },
+          midiEntries: [{ id: "area-1", on: [AREA_EVENTS.entry, AREA_EVENTS.turnEnd], do: [{ type: "use", activity: ids.save }] }] },
         { ...areaSaveActivity(ids.save, `${item.name}: Save`, item.spell), damage: { onSave: "half", parts: [die(2, 6, ["fire"])] } }],
       effects: []
     };

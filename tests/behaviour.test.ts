@@ -46,16 +46,39 @@ describe.skipIf(!hasContent)("the behaviour model", () => {
     expect(m.unreached.map(u => u.activityId)).toEqual(["ZWId9mbOE9zFnP6f"]);
   });
 
-  it("Spirit Guardians: the save its area's rules use is nested in the cast, with when; not a use of its own", () => {
+  it("Spirit Guardians: the save its area's rules use is nested in the cast, at the rule that uses it; not a use of its own", () => {
     const file = all.find(f => readFileSync(f, "utf8").includes('"spirit-guardians-save"'))!;
     const source = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
     const m = buildBehaviour(behaviourItem(source));
+    // The area's rules are the cast's own rules, each launching the save
+    const cast = m.uses.find(u => u.steps.some(row => [row.entry.on].flat().some(on => String(on).startsWith("area."))))!;
+    expect(cast).toBeDefined();
+    const rules = cast.steps.filter(row => [row.entry.on].flat().some(on => String(on).startsWith("area.")));
+    expect(rules.map(row => row.entry.on)).toEqual(["area.entered", "area.turnEnd"]);
+    const launched = rules.flatMap(row => row.launches);
+    expect(launched.every(l => l.via === "entry" && !l.missing)).toBe(true);
+    // Nested once, where it is first used; the second rule refers to it
+    expect(launched.map(l => [!!l.use, !!l.repeat])).toEqual([[true, false], [false, true]]);
+    expect(m.uses.some(u => u.activityId === launched[0].activityId)).toBe(false);
+    expect(cast.launches.some(l => l.via === "area")).toBe(false);
+    expect(m.unreached).toEqual([]);
+  });
+
+  it("area rules still in their first form: the save they use is nested in the cast, with when", () => {
+    const file = all.find(f => readFileSync(f, "utf8").includes('"spirit-guardians-save"'))!;
+    const source = JSON.parse(readFileSync(file, "utf8")) as { system: { activities: Record<string, { midiEntries?: unknown[], regionBehavior?: { enabled?: boolean, rules?: unknown[] } }> } };
+    for (const activity of Object.values(source.system.activities)) {
+      if (!activity.midiEntries?.length) continue;
+      delete activity.midiEntries;
+      activity.regionBehavior = { ...activity.regionBehavior, enabled: true, rules: [
+        { trigger: "entry", action: "useActivity", targetId: "spirit-guardians-save" }, { trigger: "turnEnd", action: "useActivity", targetId: "spirit-guardians-save" }] };
+    }
+    const m = buildBehaviour(behaviourItem(source as unknown as Record<string, unknown>));
     const cast = m.uses.find(u => u.launches.some(l => l.via === "area"))!;
     expect(cast).toBeDefined();
     const area = cast.launches.filter(l => l.via === "area");
     expect(area.map(l => l.when)).toEqual(["entry", "turnEnd"]);
     expect(area.every(l => !l.missing)).toBe(true);
-    // Nested once, where it is first used; the second rule refers to it
     expect(area.map(l => [!!l.use, !!l.repeat])).toEqual([[true, false], [false, true]]);
     expect(m.uses.some(u => u.activityId === area[0].activityId)).toBe(false);
     expect(m.unreached).toEqual([]);

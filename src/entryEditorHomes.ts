@@ -1,7 +1,7 @@
 import { i18n, MODULE_ID } from "./midi.js";
 import { actionProblems, registeredEvents } from "./midi.js";
 import type { Entry, EntryHome } from "./midi.js";
-import { onUseString, parseOnUse } from "./activityCard.js";
+import { areaUses, onUseString, parseOnUse, type RegionRule } from "./activityCard.js";
 import { entryRoot, type EntryDocument, type Home, type Draft, changesOf, isActivity, entriesOfDocument, entryHomeOf, type EditorState } from "./entryEditorState.js";
 import { sectionsDirty } from "./entryEditorSections.js";
 import { cardUpdate, targetingUpdates, weaponUpdates, areaUpdates, basicsUpdatesOf } from "./entryEditorCard.js";
@@ -49,10 +49,11 @@ export function homeOf(ed: EditorState, d: EntryDocument): Home {
 export function relabelActivities(ed: EditorState) {
   const root = ed.root;
   const activities = ed.homes.filter(h => h.kind === "activity").map(h => h.document);
-  type AreaOwner = { regionBehavior?: { enabled?: boolean, rules?: { action: string, targetId: string }[] } };
+  // The activities an area uses: by its rules at the area's events (as stored, and those still in their first form)
+  type AreaOwner = { regionBehavior?: { enabled?: boolean, rules?: RegionRule[] } };
   const runByArea = new Set(activities.flatMap(a => {
     const rb = (a as AreaOwner).regionBehavior;
-    return rb?.enabled ? (rb.rules ?? []).filter(r => r.action === "useActivity").map(r => r.targetId) : [];
+    return rb?.enabled ? areaUses({ regionBehavior: rb, midiEntries: entriesOfDocument(a) }).map(use => use.activity) : [];
   }));
   for (const home of ed.homes) {
     if (home.kind !== "activity") continue;

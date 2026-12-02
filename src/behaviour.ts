@@ -35,7 +35,7 @@ export interface BehaviourActivity {
   other?: string;
   /** forward: the activity it uses */
   forward?: string;
-  /** Its area's rules that use an activity: on entering, a turn there... */
+  /** Its area's rules still in their first form that use an activity: on entering, a turn there... (as rules they are its entries) */
   areaRules?: { trigger: string, activity: string }[];
   /** A barrier's side: the activity used on those near it */
   side?: string;
