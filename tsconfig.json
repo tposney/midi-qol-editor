@@ -10,7 +10,7 @@
     "types": ["fvtt-types"],
     "paths": {
       "@midi-qol/types": ["../midi-qol-next/packages/types/index.d.ts"],
-      "@midi-qol/editor-support": ["../midi-qol-next/packages/types/dist/module/api/editorSupport.d.ts"],
+      "@midi-qol/internals": ["../midi-qol-next/packages/types/dist/module/api/internals.d.ts"],
       "pixi.js": ["./node_modules/fvtt-types/node_modules/pixi.js"]
     },
     "esModuleInterop": true,

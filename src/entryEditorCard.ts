@@ -137,7 +137,7 @@ export function cardUpdate(ed: EditorState, h: Home): Record<string, unknown> {
   if (found?.provider.fields && found.provider.update) {
     if (!h.cardValues || !Object.keys(h.cardValues).length) return {};
     try { return found.provider.update(source, h.cardValues) ?? {}; }
-    catch (err) { console.warn(`midi-qol | activityCards ${found.id}: update() failed`, err); return {}; }
+    catch (err) { console.warn(`midi-qol-editor | activityCards ${found.id}: update() failed`, err); return {}; }
   }
   return activityUpdate(source, h.card);
 }
@@ -339,7 +339,7 @@ export function openFields(ed: EditorState, h: Home, data: ActivityData) {
   const found = activityCardContributor(data.type);
   if (!found?.provider.fields) return cardFields(ed, h, data);
   let fields: readonly import("./cardServices.js").CardField[] = [];
-  try { fields = found.provider.fields(data); } catch (err) { console.warn(`midi-qol | activityCards ${found.id}: fields() failed`, err); }
+  try { fields = found.provider.fields(data); } catch (err) { console.warn(`midi-qol-editor | activityCards ${found.id}: fields() failed`, err); }
   return {
     basics: basicsContext(ed, h),
     onUse: onUseFields(ed),
@@ -638,7 +638,7 @@ export function basicsUpdatesOf(ed: EditorState, h: Home): { activity: Record<st
       const update = field.def.update(field.value, h.document);
       Object.assign(updates.activity, update.activity ?? {});
       Object.assign(updates.item, update.item ?? {});
-    } catch (err) { console.warn(`midi-qol | basicsFields ${field.def.id}: update() failed`, err); }
+    } catch (err) { console.warn(`midi-qol-editor | basicsFields ${field.def.id}: update() failed`, err); }
   }
   return updates;
 }

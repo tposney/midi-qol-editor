@@ -1,8 +1,19 @@
 import type {} from "@midi-qol/types";
-import type { EditorSupport } from "@midi-qol/editor-support";
+import type { MidiInternals } from "@midi-qol/internals";
 
-/* midi's internals the editor is built on (MidiQOL.editorSupport): there once midi has set up, which is when this loads */
-export const support: EditorSupport = (globalThis as unknown as { MidiQOL: { editorSupport: EditorSupport } }).MidiQOL.editorSupport;
+/*
+ * midi's own functions the editor is built on (MidiQOL.internals): there once midi has set up, which is when this
+ * loads. Kept by hand: a name the editor comes to need is added to midi's api/internals.ts and here (the type says
+ * when one is missing there); when midi drops or changes one, both versions rise (midi-qol-editor.ts).
+ */
+const given = (globalThis as unknown as { MidiQOL: { internals: MidiInternals } }).MidiQOL.internals;
+/** midi's internals; asking for one this midi doesn't have (a midi older than this editor) says so, rather than failing where it is first called */
+export const support: MidiInternals = new Proxy(given, {
+  get(target, name, receiver) {
+    if (typeof name === "string" && !(name in target)) throw new Error(`Midi QOL Editor needs Midi QOL's internals.${name}, which this Midi QOL doesn't have: update Midi QOL`);
+    return Reflect.get(target, name, receiver) as unknown;
+  }
+});
 export const {
   CONFIG_PARTS,
   actionLabel,
@@ -40,7 +51,6 @@ export const {
   onUseMacroOptions,
   optionList,
   overlayBase,
-  overlayItemFor,
   overlayModeOf,
   overlayNoteFor,
   overlayReach,
@@ -89,4 +99,4 @@ export type {
   OverlayMode,
   OverlaySummary,
   RulesGroup
-} from "@midi-qol/editor-support";
+} from "@midi-qol/internals";

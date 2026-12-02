@@ -1,4 +1,6 @@
 {
+  "midi-qol-editor.OpenInItemView.Name": "Ouvrir les objets dans la vue d'objet",
+  "midi-qol-editor.OpenInItemView.Hint": "Ouvrir la fiche d'un objet, d'un effet ou d'une activité mène à la vue d'objet (tout ce qu'il fait, en phrases) ; le bouton de son en-tête mène à la fiche. Seulement une fiche que vous ouvrez en cliquant sur l'objet, l'effet ou l'activité : celle qu'une macro ou un autre module affiche reste une fiche, comme celle d'un objet sans activité (une classe, un historique).",
   "midi-qol.EffectPreset.acBonus": "Bonus à la CA",
   "midi-qol.EffectPreset.amount": "Valeur",
   "midi-qol.EffectPreset.attackAdvantage": "Avantage aux jets d'attaque",

@@ -1,4 +1,6 @@
 {
+  "midi-qol-editor.OpenInItemView.Name": "Open items in the item view",
+  "midi-qol-editor.OpenInItemView.Hint": "Opening an item's, an effect's or an activity's sheet goes to the item view (everything it does, as sentences) instead; the button in its header goes to the sheet. Only a sheet you open by clicking the item, effect or activity itself: one a macro or another module draws stays a sheet, and so does an item with no activities (a class, a background).",
   "midi-qol.EntryEditor.Warning.EffectOnly": "{id} happens only on an effect: on an item or activity it never runs",
   "midi-qol.EntryEditor.MoveUp": "Move up",
   "midi-qol.EntryEditor.MoveDown": "Move down",

@@ -1,36 +1,22 @@
+import { CONFIG_PARTS, i18n, registerConfigPart } from "./midi.js";
 import { canEditEntries, EntryEditor } from "./EntryEditor.js";
-import { overlayItemFor, overlayModeOf, overlaysOn, type OverlayMode } from "./midi.js";
-import { i18n } from "./midi.js";
-import { CONFIG_PARTS, registerConfigPart } from "./midi.js";
 
 /*
  * An item's Automation tab in its Midi QOL settings: midi's automation as entry editor sentences, so an item automated
- * only by entries doesn't look empty, Edit opening the editor. An item an overlay matches shows the overlay and
- * whether it applies, even when it doesn't.
+ * only by entries doesn't look empty, Edit opening the editor.
  */
 
 const TEMPLATE = "modules/midi-qol-editor/templates/itemAutomation.hbs";
 
 type ItemDoc = ConstructorParameters<typeof EntryEditor>[0];
 const summaryOf = (item: Item.Implementation) => new EntryEditor(item as unknown as ItemDoc).summary();
-const overlayOf = (item: Item.Implementation) => item.parent instanceof Actor ? overlayItemFor(item) : undefined;
 
 async function automationPart(item: Item.Implementation) {
   const summary = summaryOf(item);
-  const overlayItem = overlayOf(item);
-  if (!summary && !overlayItem) return undefined;
-  const world = i18n(overlaysOn() ? "midi-qol.OverlayItems.On" : "midi-qol.OverlayItems.Off");
-  const overlay = overlayItem ? {
-    name: overlayItem.name, mode: overlayModeOf(item),
-    modes: { default: i18n("midi-qol.OverlayItems.Default").replace("{world}", world), enable: i18n("midi-qol.OverlayItems.Enable"), disable: i18n("midi-qol.OverlayItems.Disable") }
-  } : undefined;
-  const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, { ...summary, overlay, canEdit: canEditEntries(item) });
+  if (!summary) return undefined;
+  const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, { ...summary, canEdit: canEditEntries(item) });
   const fieldset = document.createElement("fieldset");
   fieldset.innerHTML = content;
-  fieldset.querySelector<HTMLSelectElement>("[data-midi-overlay-mode]")?.addEventListener("change", event => {
-    const mode = (event.currentTarget as HTMLSelectElement).value as OverlayMode;
-    void (mode === "default" ? item.unsetFlag("midi-qol", "overlayMode") : item.setFlag("midi-qol", "overlayMode", mode));
-  });
   fieldset.querySelector("[data-midi-open-entries]")?.addEventListener("click", () => {
     void new EntryEditor(item as unknown as ItemDoc, { view: "sentence" }).render({ force: true });
   });
@@ -38,7 +24,7 @@ async function automationPart(item: Item.Implementation) {
 }
 
 export function registerItemAutomationSection() {
-  registerConfigPart("midi-qol.automation", { order: CONFIG_PARTS.rules,
-    applies: doc => doc instanceof Item && (!!summaryOf(doc as Item.Implementation) || !!overlayOf(doc as Item.Implementation)),
+  registerConfigPart("midi-qol-editor.automation", { order: CONFIG_PARTS.rules,
+    applies: doc => doc instanceof Item && !!summaryOf(doc as Item.Implementation),
     build: doc => automationPart(doc as Item.Implementation) });
 }

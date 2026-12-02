@@ -19,7 +19,7 @@ those sheets.
 
 ## How it is built
 
-The editor reads and calls Midi QOL's internals through `MidiQOL.editorSupport`, which is not a public contract: the
+The editor reads and calls Midi QOL's internals through `MidiQOL.internals`, which is not a public contract: the
 two are released together. It is loaded when Midi QOL has set up (`midi-qol.setup`).
 
 ```

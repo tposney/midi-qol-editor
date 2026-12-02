@@ -1,11 +1,11 @@
 import { EntryEditor, registerEntryEditorControls } from "./EntryEditor.js";
 import { registerItemAutomationSection } from "./itemAutomationSection.js";
-import { defineCardServices, registerCardContributors } from "./cardServices.js";
+import { registerCardContributors } from "./cardServices.js";
 
 /** The item view's services and contributors, its window on midi's API, its buttons on the sheets */
-export function start() {
-  // The window's partials (its templates name each other)
-  void foundry.applications.handlebars.loadTemplates([
+export async function start() {
+  // The window's partials (its templates name each other): there before it can be opened
+  await foundry.applications.handlebars.loadTemplates([
     "modules/midi-qol-editor/templates/entryPane.hbs",
     "modules/midi-qol-editor/templates/sentenceRow.hbs",
     "modules/midi-qol-editor/templates/useBlock.hbs",
@@ -18,7 +18,6 @@ export function start() {
     "modules/midi-qol-editor/templates/itemAutomation.hbs",
     "modules/midi-qol-editor/templates/editorSection.hbs"
   ]);
-  defineCardServices();
   registerCardContributors();
   registerEntryEditorControls();
   registerItemAutomationSection();

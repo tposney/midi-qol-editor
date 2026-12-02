@@ -41,7 +41,7 @@ export function sectionsDirty(ed: EditorState): boolean {
 
 function problemOf(ed: EditorState, section: EditorSection, editable: boolean): string | undefined {
   try { return section.problem?.(sectionView(ed, section, editable)) || undefined; }
-  catch (err) { console.warn(`midi-qol | editor pane "${section.id}": problem`, err); return undefined; }
+  catch (err) { console.warn(`midi-qol-editor | editor pane "${section.id}": problem`, err); return undefined; }
 }
 
 export function sectionProblems(ed: EditorState): string[] {
@@ -59,7 +59,7 @@ export async function sectionContext(ed: EditorState, id: string, editable: bool
     const html = await foundry.applications.handlebars.renderTemplate(section.template, { ...data, values: view.values, editable, id });
     return { id, shown: true, label: game.i18n?.localize(section.label) ?? section.label, html, problem: changed(ed, id) ? problemOf(ed, section, editable) : undefined };
   } catch (err) {
-    console.warn(`midi-qol | editor pane "${id}"`, err);
+    console.warn(`midi-qol-editor | editor pane "${id}"`, err);
     return { id, shown: true, label: section.label, html: "", failed: game.i18n?.format("midi-qol.EntryEditor.Section.Failed", { error: (err as Error).message }) ?? (err as Error).message };
   }
 }

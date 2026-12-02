@@ -11,7 +11,7 @@
   },
   "devDependencies": {
     "@midi-qol/types": "file:../midi-qol-next/packages/types",
-    "esbuild": "^0.24.0",
+    "esbuild": "^0.28.0",
     "fvtt-types": "14.370.0-beta.20261107215328",
     "typescript": "~5.9.3",
     "vitest": "^5.1.0"
