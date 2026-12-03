@@ -113,7 +113,9 @@ export function basicsFieldDefs(activity: object): BasicsFieldDef[] {
 
 /** midi's reaction triggers (utils reactionTypes' labels), as an activity's reaction condition names them */
 const REACTION_TRIGGERS = ["isHit", "isMissed", "isCrit", "isFumble", "isAttacked", "preAttack", "isTargeted", "isDamaged", "isHealed",
-  "isSave", "isSaveFail", "isSaveSuccess", "isMoved", "isOpportunity", "isCast"];
+  "isSave", "isSaveFailure", "isSaveSuccess", "isMoved", "isOpportunity", "isCast"];
+/** A trigger's old spelling in a stored condition, read as the current one (saved as the current one when changed) */
+const OLD_TRIGGERS: Record<string, string> = { isSaveFail: "isSaveFailure" };
 /** A condition starting with its trigger: `reaction === "isCast"`, maybe `&& <the rest>` (kept as it is) */
 const LEADING_TRIGGER = /^\s*reaction\s*===?\s*["']([A-Za-z]+)["']\s*(&&[\s\S]*)?$/;
 
@@ -129,7 +131,8 @@ const reactionTriggerField: BasicsFieldsContributor = {
     const condition = (act: object) => ((act as typeof a).useConditionText ?? "").trim();
     const read = (act: object) => {
       if (!condition(act)) return "";
-      return LEADING_TRIGGER.exec(condition(act))?.[1] ?? "custom";
+      const trigger = LEADING_TRIGGER.exec(condition(act))?.[1];
+      return trigger ? OLD_TRIGGERS[trigger] ?? trigger : "custom";
     };
     return [{
       id: "midi-qol-editor.reactionTrigger", label: game.i18n?.localize("midi-qol.EntryEditor.Activity.Basics.Trigger.Label") ?? "Reaction trigger", type: "select",
