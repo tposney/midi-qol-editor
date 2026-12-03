@@ -6,7 +6,7 @@ import type { Entry, EntryHome } from "./midi.js";
 import { entrySentence, triggerGroups } from "./midi.js";
 import { triggersFor, triggerTypeOf } from "./midi.js";
 import { recipeHint, recipeLabel, recipesFor } from "./midi.js";
-import { activityOvertimeEntries, overtimeEntries } from "./midi.js";
+import { activityOvertimeEntries, onUseConversion, overtimeEntries } from "./midi.js";
 import { chipField } from "./entryEditorFields.js";
 import { conditionText } from "./midi.js";
 import { behaviourItem, buildBehaviour, classify, namedActivity, type Launch, type OptionalBonusRoll, type Row, type UseNode } from "./behaviour.js";
@@ -500,5 +500,18 @@ export function overtimeShown(ed: EditorState): string | undefined {
   try {
     const read = [...(actor ? overtimeEntries(effect, actor) : []), ...activityOvertimeEntries(effect)];
     return read.length ? JSON.stringify(read, null, 2) : undefined;
+  } catch { return undefined; }
+}
+
+/**
+ * An item's or a creature's on-use macro lines as the rules midi can keep them as (its Rules part converts them), and
+ * the lines that would stay in the table. Read only: the lines are edited as on-use macros.
+ */
+export function onUseShown(ed: EditorState): { rules: string, stay: string[] } | undefined {
+  const holder = ed.document instanceof Item || ed.document instanceof Actor ? ed.document as Item.Implementation | Actor.Implementation : undefined;
+  if (!holder) return undefined;
+  try {
+    const { entries, problems } = onUseConversion(holder);
+    return entries.length || problems.length ? { rules: entries.length ? JSON.stringify(entries, null, 2) : "", stay: problems } : undefined;
   } catch { return undefined; }
 }

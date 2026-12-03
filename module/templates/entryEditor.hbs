@@ -190,6 +190,17 @@
             <textarea rows="8" readonly spellcheck="false">{{overtime}}</textarea>
         </fieldset>
         {{/if}}
+        {{#if onUseRules}}
+        <fieldset class="midi-qol-entry-overtime midi-qol-entry-onuse">
+            <legend>{{localize "midi-qol.EntryEditor.OnUseRules"}}</legend>
+            <p class="hint">{{localize "midi-qol.EntryEditor.OnUseRulesHint"}}</p>
+            {{#if onUseRules.rules}}<textarea rows="8" readonly spellcheck="false">{{onUseRules.rules}}</textarea>{{/if}}
+            {{#if onUseRules.stay.length}}
+            <p class="hint">{{localize "midi-qol.EntryEditor.OnUseRulesStay"}}</p>
+            <ul>{{#each onUseRules.stay}}<li>{{this}}</li>{{/each}}</ul>
+            {{/if}}
+        </fieldset>
+        {{/if}}
     </section>
 </div>
 {{/if}}

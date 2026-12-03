@@ -13,7 +13,7 @@ import { effectAction, mainBranch, type NewEffect, onUseString, NEW_KINDS, newAc
 import { entryRoot, type EntryDocument, type View, VIEWS, type OverlayShow, OVERLAY_SHOWS, effectSummary, canEditEntries, isActivity, entriesOfDocument, entryHomeOf, EditorState } from "./entryEditorState.js";
 import { load, homeOf, relabelActivities, dirty, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave } from "./entryEditorHomes.js";
 import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overlayEditable, overlayContext } from "./entryEditorOverlay.js";
-import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown } from "./entryEditorView.js";
+import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown, onUseShown } from "./entryEditorView.js";
 import { effectEditorContext, readChanges, settingsContext, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, addAreaRule, convertFirstForm, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
 import { editorSections } from "./midi.js";
 import { CHANGE_OFFERS } from "./useChangeOffers.js";
@@ -314,6 +314,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       warnings: this.ed.document instanceof ActiveEffect ? [] : on.filter(id => eventRecord(id).only === "effect")
         .map(id => game.i18n?.format("midi-qol.EntryEditor.Warning.EffectOnly", { id }) ?? id),
       overtime: overtimeShown(this.ed),
+      onUseRules: onUseShown(this.ed),
       saveLabel: overlayWorking(this.ed) ? i18n("midi-qol.Overlay.Part.SaveOverlay") : i18n("midi-qol.EntryEditor.Save"),
       canSave: !sectionProblems(this.ed).length && (!this.ed.overlay || this.ed.overlay.show === "overlay" || (overlayWorking(this.ed) && overlayEditable(this.ed))) && this.ed.homes.every(h => h.removed || (!h.choicesProblem && !h.settings?.problem && h.drafts.every(d => !d.problems.length)))
     };

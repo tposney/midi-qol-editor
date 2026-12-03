@@ -49,6 +49,7 @@ export const {
   matchesRole,
   mergeOverlay,
   mountEntries,
+  onUseConversion,
   onUseMacroOptions,
   optionList,
   overlayBase,
