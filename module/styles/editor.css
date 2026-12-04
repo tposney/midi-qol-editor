@@ -212,3 +212,5 @@
 .midi-qol-entry-editor .midi-qol-entry-recipes .midi-qol-view-rule-blank { grid-column: 1 / -1; border-style: dashed; }
 .midi-qol-card-sometimes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 .midi-qol-card-sometimes button { flex: 0 0 auto; width: auto; min-height: 0; line-height: 1.8; font-size: var(--font-size-12); }
+.midi-qol-entry-editor .midi-qol-view-toggle { flex: 0 0 auto; width: 20px; min-height: 0; height: 20px; padding: 0; margin-right: 4px; border: none; background: none; }
+.midi-qol-entry-editor .midi-qol-view-summary { cursor: pointer; opacity: 0.85; font-size: var(--font-size-13); }

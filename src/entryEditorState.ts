@@ -130,6 +130,8 @@ export class EditorState {
   revealedFor: Draft | undefined;
   /** The activity home whose card's fields are open */
   cardOpen: number | undefined;
+  /** Item view: the use and reaction cards opened or closed by hand, by activity id (the rest as the view has them) */
+  openCards = new Map<string, boolean>();
   /** Which of them: a chip's field shown in place, under the line it is on ("all": the whole block) */
   cardField: string | undefined;
   cardPlace: string | undefined;

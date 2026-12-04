@@ -45,6 +45,7 @@ export const {
   eventRecord,
   i18n,
   isActivity,
+  isReactionRule,
   itemOfEffect,
   matchesRole,
   mergeOverlay,

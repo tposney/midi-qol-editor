@@ -8,8 +8,9 @@
 <div class="midi-qol-view-overlay-bar {{#unless stands}}off{{/unless}}">
     <i class="fa-solid fa-layer-group"></i> <span class="midi-qol-view-overlay-name">{{label}}</span>
     <select data-midi-overlay-mode aria-label="{{localize "midi-qol.OverlayItems.Item"}}" data-tooltip="{{localize "midi-qol.OverlayItems.Item"}}">{{#each modes}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+    {{#if off}}<span class="hint">{{localize "midi-qol.ItemView.Overlay.Off"}}</span>{{else}}
     <button type="button" data-action="openItemOverlay"><i class="fa-solid fa-pen"></i> {{localize "midi-qol.ItemView.Overlay.Edit"}}</button>
-    <button type="button" data-action="adoptOverlay" {{#unless stands}}disabled{{/unless}} data-tooltip="{{localize "midi-qol.ItemView.Overlay.AdoptHint"}}"><i class="fa-solid fa-file-import"></i> {{localize "midi-qol.ItemView.Overlay.Adopt"}}</button>
+    <button type="button" data-action="adoptOverlay" {{#unless stands}}disabled{{/unless}} data-tooltip="{{localize "midi-qol.ItemView.Overlay.AdoptHint"}}"><i class="fa-solid fa-file-import"></i> {{localize "midi-qol.ItemView.Overlay.Adopt"}}</button>{{/if}}
 </div>
 {{/with}}
 {{#if sentenceView}}
@@ -53,17 +54,7 @@
     {{#with behaviour.header}}
     <div class="midi-qol-entry-home midi-qol-view-header" data-home="{{home}}">
         {{#if notice}}<div class="midi-qol-entry-choice-line midi-qol-entry-rule-notice"><i class="fa-solid fa-layer-group"></i> {{notice}}</div>{{/if}}
-        {{#each ruleSentences}}
-        <div class="midi-qol-entry-sentence midi-qol-entry-rule-sentence">
-            <div class="midi-qol-entry-sentence-row">
-                <span class="midi-qol-entry-number"><i class="fa-solid fa-layer-group"></i></span>
-                <div class="midi-qol-entry-lines">
-                    {{#each lines}}<div class="midi-qol-entry-line" style="padding-left: {{indent}}px"><span>{{text}}</span></div>{{/each}}
-                    {{#if options}}<div class="midi-qol-entry-options">{{options}}</div>{{/if}}
-                </div>
-            </div>
-        </div>
-        {{/each}}
+        {{#each ruleSentences}}{{> "modules/midi-qol-editor/templates/ruleSentence.hbs"}}{{/each}}
         {{#each choices}}<div class="midi-qol-entry-line midi-qol-entry-choice-line"><span class="midi-qol-view-lab">{{localize "midi-qol.ItemView.FirstChoose"}}</span> <span>{{this}}</span></div>{{/each}}
         {{> "modules/midi-qol-editor/templates/settings.hbs"}}
         {{> "modules/midi-qol-editor/templates/automationNotes.hbs"}}
@@ -78,6 +69,7 @@
         </div>{{/if}}{{/with}}
         {{#if warning}}<div class="midi-qol-entry-warnings">{{warning}}</div>{{/if}}
         {{#each blocks}}{{> "modules/midi-qol-editor/templates/useBlock.hbs"}}{{/each}}
+        {{#each ruleRows}}{{> "modules/midi-qol-editor/templates/ruleSentence.hbs"}}{{/each}}
         {{#if rows.length}}<div class="midi-qol-entry-home midi-qol-view-rows" data-home="{{@root.behaviour.header.home}}">{{#each rows}}{{> "modules/midi-qol-editor/templates/sentenceRow.hbs"}}{{/each}}</div>{{/if}}
     </section>
     {{/each}}
@@ -97,17 +89,7 @@
     <div class="midi-qol-entry-home {{#unless (or sentences.length card automations.length settings effectSummary notice ruleSentences.length)}}empty{{/unless}}" data-home="{{home}}">
         {{#unless single}}<h4 class="midi-qol-entry-home-label">{{label}}{{#if effect}} <span class="hint">{{localize "midi-qol.EntryEditor.Home.effectHint"}}</span>{{/if}}</h4>{{/unless}}
         {{#if notice}}<div class="midi-qol-entry-choice-line midi-qol-entry-rule-notice"><i class="fa-solid fa-layer-group"></i> {{notice}}</div>{{/if}}
-        {{#each ruleSentences}}
-        <div class="midi-qol-entry-sentence midi-qol-entry-rule-sentence">
-            <div class="midi-qol-entry-sentence-row">
-                <span class="midi-qol-entry-number"><i class="fa-solid fa-layer-group"></i></span>
-                <div class="midi-qol-entry-lines">
-                    {{#each lines}}<div class="midi-qol-entry-line" style="padding-left: {{indent}}px"><span>{{text}}</span></div>{{/each}}
-                    {{#if options}}<div class="midi-qol-entry-options">{{options}}</div>{{/if}}
-                </div>
-            </div>
-        </div>
-        {{/each}}
+        {{#each ruleSentences}}{{> "modules/midi-qol-editor/templates/ruleSentence.hbs"}}{{/each}}
         {{#each choices}}<div class="midi-qol-entry-choice-line">{{localize "midi-qol.EntryEditor.ChoiceAsks"}} {{this}}</div>{{/each}}
         {{> "modules/midi-qol-editor/templates/settings.hbs"}}
         {{#with effectSummary}}<div class="midi-qol-entry-effect-summary"><button type="button" class="midi-qol-entry-edit" data-action="editEffect" data-home="{{../home}}" data-tooltip="{{localize "midi-qol.EntryEditor.Effect.Edit"}}" aria-label="{{localize "midi-qol.EntryEditor.Effect.Edit"}}"><i class="fa-solid fa-pen"></i></button>{{#if statuses}}<div>{{localize "midi-qol.EntryEditor.Effect.Statuses"}} {{statuses}}</div>{{/if}}{{#each changes}}<div><code>{{this}}</code></div>{{/each}}{{#if duration}}<div class="hint">{{localize "midi-qol.EntryEditor.Effect.Lasts"}} {{duration}}</div>{{/if}}</div>{{/with}}

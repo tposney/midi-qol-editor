@@ -9,7 +9,7 @@ import { recipeHint, recipeLabel, recipesFor } from "./midi.js";
 import { activityOvertimeEntries, onUseConversion, overtimeEntries } from "./midi.js";
 import { chipField } from "./entryEditorFields.js";
 import { conditionText } from "./midi.js";
-import { behaviourItem, buildBehaviour, classify, namedActivity, type Launch, type OptionalBonusRoll, type Row, type UseNode } from "./behaviour.js";
+import { behaviourItem, buildBehaviour, classify, namedActivity, type Launch, type OptionalBonusRoll, type Row, type RowKind, type UseNode } from "./behaviour.js";
 import { recognisedTrigger, contributedEventText } from "./midi.js";
 import { addKindDefs } from "./cardServices.js";
 import { automationNotes } from "./midi.js";
@@ -25,7 +25,7 @@ import { settingsContext, cardContext } from "./entryEditorCard.js";
  * The registered rule's entries that act for a home (the item's, an activity's or an effect's by role), as sentences
  * to read: they are not stored on the item, so they aren't edited here.
  */
-export function ruleSentences(ed: EditorState, h: Home, activities: Parameters<typeof entrySentence>[1]["activities"]): { lines: { indent: number, text: string }[], options: string }[] {
+export function ruleSentences(ed: EditorState, h: Home, activities: Parameters<typeof entrySentence>[1]["activities"]): { lines: { indent: number, text: string }[], options: string, entry: Entry }[] {
   const item = h.document instanceof Item ? h.document as Item.Implementation
     : h.document instanceof ActiveEffect ? itemOfEffect(h.document) : (h.document as { item?: Item.Implementation }).item;
   if (ed.overlay && ed.overlay.show !== "overlay") return [];
@@ -36,7 +36,7 @@ export function ruleSentences(ed: EditorState, h: Home, activities: Parameters<t
     : (h.kind === "activity" ? rule.activities : rule.effects)?.filter(r => matchesRole(role, r.match)).flatMap(r => r.entries) ?? [];
   return entries.map(entry => {
     const sentence = entrySentence(entry, { home: subject(ed, h), activities });
-    return { lines: sentence.lines.map(line => ({ indent: line.indent, text: line.parts.map(part => part.text).join(" ") })), options: sentence.options };
+    return { lines: sentence.lines.map(line => ({ indent: line.indent, text: line.parts.map(part => part.text).join(" ") })), options: sentence.options, entry };
   });
 }
 
@@ -128,6 +128,14 @@ export function sentences(ed: EditorState) {
   });
 }
 
+/** A closed card's one line: what using it does (its roll, then each outcome's parts) */
+function cardSummary(card: unknown): string {
+  const c = card as { when?: { text?: string }[], branches?: { label?: string, builtIn?: { text?: string }[] }[] } | undefined;
+  const texts = (list: { text?: string }[] | undefined) => (list ?? []).map(part => part.text).filter((t): t is string => !!t);
+  const parts = [texts(c?.when).join(", "), ...(c?.branches ?? []).flatMap(b => { const what = texts(b.builtIn); return what.length ? [`${b.label ?? ""} ${what.join(", ")}`.trim()] : []; })];
+  return parts.filter(Boolean).join(" · ");
+}
+
 /** The trigger picker: the groups an author looks through, then the advanced ones (points, facts), open when one of them is chosen */
 function pickerContext<G extends { advanced: boolean, choices: { selected: boolean }[] }>(groups: G[], index: number, home: number) {
   const placed = groups.map(g => ({ ...g, index, home }));
@@ -181,6 +189,8 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
   for (const activity of item.activities) activity.entries = drafts("activity", activity.id);
   for (const effect of item.effects) effect.entries = drafts("effect", effect.id);
   const model = buildBehaviour(item);
+  // A lone card is drawn open; with several, each is one line until opened, so the whole item is seen at once
+  const cardsOpen = model.uses.length + model.reactions.filter(r => r.use).length <= 1;
 
   const activityOf = (id: string) => item.activities.find(a => a.id === id);
   const from = (at: number): string | undefined => {
@@ -324,8 +334,12 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
       inside.forEach(l => inBranch.add(l));
       return { ...b, nothing: false, builtIn: keepChip ? b.builtIn : b.builtIn?.filter(c => !inside.some(l => c.field === `effect.${l.block?.effectId}`)), effectBlocks: inside.map(l => l.block) };
     });
+    // The card being edited stays open
+    const open = nested || (ed.at === at && (ed.expanded || ed.picker !== undefined || ed.cardOpen === at || ed.recipes === at)) || (ed.openCards.get(node.activityId) ?? cardsOpen);
     return {
       home: at, nested, ...removal(at), label: nameOf(node.activityId), changed: changedIn(node.activityId, chipChanges.keys),
+      // Closed: its card's fields in one line, its rules still listed (one line each)
+      ...(nested ? {} : { activityId: node.activityId, collapsible: true, collapsed: !open, summary: open ? "" : cardSummary(home?.card), closedRows: open ? [] : rows(node.steps) }),
       mark: added.activity(node.activityId) ? "added" : undefined,
       note: [...(runByArea(at) ? [say("RunByArea")] : []), ...(nested ? [say("OnlyFromHere")] : [])].join(" · "),
       cost: activation ? i18n(config.activityActivationTypes?.[activation]?.label ?? activation) : "",
@@ -380,7 +394,14 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
       .map(block => { placed.add(block.effectId as string); return { lead: "", name: "", note: "", block }; });
   }
   const itemAt = homeAt("item");
-  const section = (id: string, more: { blocks?: BlockContext[], rows?: RowContext[], warning?: string }) => ({ id, label: say(`Section.${id}`), blocks: more.blocks ?? [], rows: more.rows ?? [], warning: more.warning });
+  // The registered rule's item entries (an overlay's), read only, in the section the item's own would be in
+  const SECTION_OF: Record<RowKind, string> = { reaction: "reactions", bonus: "bonuses", statement: "always", button: "always", trigger: "triggers", option: "triggers", step: "anyUse" };
+  const ruleRows = new Map<string, { lines: { indent: number, text: string }[], options: string }[]>();
+  for (const { entry, ...shown } of homes[itemAt]?.ruleSentences ?? []) {
+    const id = SECTION_OF[classify(entry, "item").kind];
+    ruleRows.set(id, [...(ruleRows.get(id) ?? []), shown]);
+  }
+  const section = (id: string, more: { blocks?: BlockContext[], rows?: RowContext[], warning?: string }) => ({ id, label: say(`Section.${id}`), blocks: more.blocks ?? [], rows: more.rows ?? [], ruleRows: ruleRows.get(id) ?? [], warning: more.warning });
   const reactions = model.reactions.flatMap(r => r.use ? [use(r.use)] : []);
   const uses = model.uses.map(node => use(node));
   const unreached = model.unreached.map(node => use(node));
@@ -393,7 +414,7 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
     section("always", { rows: rows(model.always) }),
     section("anyUse", { rows: rows(model.anyUse) }),
     section("unreached", { blocks: unreached, warning: say(model.ammunition ? "UnreachedAmmunition" : model.hasMacro ? "UnreachedMacro" : "Unreached") })
-  ].filter(s => s.blocks.length || s.rows.length);
+  ].filter(s => s.blocks.length || s.rows.length || s.ruleRows.length);
   // "Changes only": what the overlay adds or changes, in its place (a block kept for what is inside it)
   if (ed.overlay?.show === "changes") {
     const keepRow = (r: RowContext) => r.mark === "added";
@@ -409,7 +430,7 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
     };
     for (const s of sections) { s.blocks = s.blocks.flatMap(block => prune(block) ?? []); s.rows = s.rows.filter(keepRow); }
   }
-  const kept = sections.filter(s => s.blocks.length || s.rows.length);
+  const kept = sections.filter(s => s.blocks.length || s.rows.length || s.ruleRows.length);
   // What can be added, by the section it will appear in: the kinds of use, a reaction, and the item's recipes placed
   // by what they make (a trigger, an option, a roll bonus); a blank row of the section's kind last
   const working = !ed.overlay || ed.overlay.show === "overlay" || overlayWorking(ed);
@@ -435,7 +456,7 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
   return {
     resources: resourcesLine(ed),
     changed: changedIn("item"),
-    header: header ? { home: itemAt, notice: header.notice, ruleSentences: header.ruleSentences, choices: header.choices, settings: header.settings, automations: header.automations, recipes: header.recipes } : undefined,
+    header: header ? { home: itemAt, notice: header.notice, choices: header.choices, settings: header.settings, automations: header.automations, recipes: header.recipes } : undefined,
     sections: kept.map(sec => ({ ...sec, add: addOf(sec.id) })),
     adds, blankHome: itemAt,
     macro: model.macro.map(launch)

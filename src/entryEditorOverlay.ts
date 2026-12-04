@@ -55,7 +55,8 @@ export function itemOverlayContext(ed: EditorState) {
   const mode = overlayModeOf(item as Item.Implementation);
   const world = i18n(overlaysOn() ? "midi-qol.OverlayItems.On" : "midi-qol.OverlayItems.Off");
   const labels: Record<OverlayMode, string> = { default: i18n("midi-qol.OverlayItems.Default").replace("{world}", world), enable: i18n("midi-qol.OverlayItems.Enable"), disable: i18n("midi-qol.OverlayItems.Disable") };
-  return { label: game.i18n?.format("midi-qol.ItemView.Overlay.Label", { name: note.name, version: note.version }) ?? note.name, stands: note.stands,
+  // Switched off for this item (as "Make it mine" leaves it): nothing of the overlay's to edit or copy from here
+  return { label: game.i18n?.format("midi-qol.ItemView.Overlay.Label", { name: note.name, version: note.version }) ?? note.name, stands: note.stands, off: mode === "disable",
     modes: (["default", "enable", "disable"] as OverlayMode[]).map(value => ({ value, label: labels[value], selected: value === mode })) };
 }
 

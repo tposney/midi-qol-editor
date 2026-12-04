@@ -1,5 +1,5 @@
 import type { Entry, EntryAction, EntryWho } from "./midi.js";
-import { engineWho } from "./midi.js";
+import { engineWho, isReactionRule } from "./midi.js";
 
 /*
  * What an item does, arranged by how each behaviour starts (the item view's model). Built from the item as stored,
@@ -249,7 +249,8 @@ export function classify(entry: Entry, home: RowSource["home"]): { kind: RowKind
   const step = USE_STEPS.find(s => on.includes(s));
   if (on.includes("action")) return { kind: "button" };
   if (on.some(e => STATEMENTS.has(e))) return { kind: "statement" };
-  if (entry.offer === "reaction") return { kind: "reaction" };
+  // Offered as a reaction, or part of how the creature reacts (an opportunity attack, what its reaction prompt offers)
+  if (entry.offer === "reaction" || isReactionRule(entry)) return { kind: "reaction" };
   if (entry.offer === "casting") return { kind: "option", ...(step ? { step } : {}) };
   if (on.length && on.every(isRollEvent)) return { kind: "bonus" };
   const watch = watchOf(entry.who, home);

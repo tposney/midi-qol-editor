@@ -133,6 +133,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       adoptOverlay: EntryEditor.#onAdoptOverlay,
       openItemOverlay: EntryEditor.#onOpenItemOverlay,
       showRecipes: EntryEditor.#onShowRecipes,
+      toggleCard: EntryEditor.#onToggleCard,
       showRuns: EntryEditor.#onShowRuns,
       useRecipe: EntryEditor.#onUseRecipe,
       toggleAddWhat: EntryEditor.#onToggleAddWhat,
@@ -964,6 +965,14 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   }
 
   /** A home's recipes, shown or hidden */
+  /** A use's or reaction's card opened to all it does, or closed to its one line */
+  static #onToggleCard(this: EntryEditor, _event: Event, target: HTMLElement) {
+    const id = target.dataset.activity;
+    if (!id) return;
+    this.ed.openCards.set(id, target.getAttribute("aria-expanded") !== "true");
+    this.render();
+  }
+
   static #onShowRecipes(this: EntryEditor, _event: Event, target: HTMLElement) {
     const at = Number(target.dataset.home ?? this.ed.at);
     this.ed.recipes = this.ed.recipes === at ? undefined : at;

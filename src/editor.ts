@@ -9,6 +9,7 @@ export async function start() {
     "modules/midi-qol-editor/templates/entryPane.hbs",
     "modules/midi-qol-editor/templates/sentenceRow.hbs",
     "modules/midi-qol-editor/templates/pickerGroup.hbs",
+    "modules/midi-qol-editor/templates/ruleSentence.hbs",
     "modules/midi-qol-editor/templates/useBlock.hbs",
     "modules/midi-qol-editor/templates/launch.hbs",
     "modules/midi-qol-editor/templates/homePane.hbs",
