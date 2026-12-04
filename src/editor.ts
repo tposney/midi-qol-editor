@@ -8,6 +8,7 @@ export async function start() {
   await foundry.applications.handlebars.loadTemplates([
     "modules/midi-qol-editor/templates/entryPane.hbs",
     "modules/midi-qol-editor/templates/sentenceRow.hbs",
+    "modules/midi-qol-editor/templates/pickerGroup.hbs",
     "modules/midi-qol-editor/templates/useBlock.hbs",
     "modules/midi-qol-editor/templates/launch.hbs",
     "modules/midi-qol-editor/templates/homePane.hbs",

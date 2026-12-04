@@ -657,6 +657,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       if (!(item instanceof Item)) return;
       void (mode === "default" ? item.unsetFlag(MODULE_ID, "overlayMode") : item.setFlag(MODULE_ID, "overlayMode", mode)).then(() => this.#reopen());
     });
+    this.#wirePicker();
     const name = this.ed.focus;
     this.ed.focus = undefined;
     // The selected entry's form (the sentence view's pane), drawn from its data models; a chip's part focused
@@ -689,6 +690,38 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const field = this.element.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`);
     field?.scrollIntoView({ block: "center" });
     field?.focus();
+  }
+
+  /** The trigger picker: a step chosen from its list, and the filter over every group (the advanced ones opened while it filters) */
+  #wirePicker() {
+    const picker = this.element.querySelector<HTMLElement>(".midi-qol-entry-picker:has([data-midi-picker-filter])");
+    if (!picker) return;
+    picker.querySelectorAll<HTMLSelectElement>("[data-midi-picker-select]").forEach(select => select.addEventListener("change", event => {
+      event.stopPropagation();
+      if (!select.value) return;
+      const chosen = document.createElement("button");
+      Object.assign(chosen.dataset, { home: select.dataset.home, index: select.dataset.index, event: select.value });
+      EntryEditor.#onSetTrigger.call(this, event, chosen);
+    }));
+    const filter = picker.querySelector<HTMLInputElement>("[data-midi-picker-filter]");
+    const advanced = picker.querySelector<HTMLDetailsElement>(".midi-qol-entry-picker-advanced");
+    const wasOpen = advanced?.open ?? false;
+    filter?.addEventListener("input", () => {
+      const words = filter.value.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+      const shows = (text: string) => words.every(word => text.toLocaleLowerCase().includes(word));
+      for (const group of picker.querySelectorAll<HTMLElement>("[data-midi-picker-group]")) {
+        const inLabel = shows(group.querySelector(".midi-qol-entry-picker-label")?.textContent ?? "");
+        let any = false;
+        for (const choice of group.querySelectorAll<HTMLElement>("button[data-event], option[value]:not([value=''])")) {
+          const shown = inLabel || shows(`${choice.textContent ?? ""} ${choice.dataset.event ?? (choice as HTMLOptionElement).value}`);
+          choice.hidden = !shown;
+          any ||= shown;
+        }
+        group.hidden = !any;
+      }
+      if (advanced) advanced.open = words.length ? true : wasOpen;
+    });
+    filter?.focus();
   }
 
   /** Changes the action list of the selected entry (a card's button), then re-checks and re-renders */

@@ -116,16 +116,23 @@ export function sentences(ed: EditorState) {
           expanded: ed.expanded && ed.at === at && ed.selected === index,
           run: lastRun(h, entry.id), runMark: runMark(h, entry.id),
           lines: sentence.lines.map(line => ({ indent: line.indent * 22, parts: line.parts.map(part => ({ ...part, index, home: at })) })),
-          picker: ed.at === at && ed.picker === index ? triggerGroups(subject(ed, h), offeredFor(h.document, registered)).map(group => ({
-            label: group.label,
+          picker: ed.at === at && ed.picker === index ? pickerContext(triggerGroups(subject(ed, h), offeredFor(h.document, registered)).map(group => ({
+            label: group.label, advanced: !!group.advanced, select: !!group.select,
             choices: group.choices.map(choice => ({ ...choice, condition: choice.if, index, home: at, setsWho: choice.who !== undefined,
               selected: on.includes(choice.event) && (choice.who === undefined || storedWhoName(who ?? (subject(ed, h) === "effect" ? "bearer" : "this")) === storedWhoName(choice.who) || (!choice.who && who === undefined))
                 && (!choice.if || String(entry.if ?? "").replace(/\s+/g, "").includes(choice.if.replace(/\s+/g, ""))) }))
-          })) : undefined
+          })), index, at) : undefined
         };
       }).filter((_sentence, index) => !(h.card && isBranchEntry(entryForSave(h.drafts[index]))))
     };
   });
+}
+
+/** The trigger picker: the groups an author looks through, then the advanced ones (points, facts), open when one of them is chosen */
+function pickerContext<G extends { advanced: boolean, choices: { selected: boolean }[] }>(groups: G[], index: number, home: number) {
+  const placed = groups.map(g => ({ ...g, index, home }));
+  const advanced = placed.filter(g => g.advanced);
+  return { groups: placed.filter(g => !g.advanced), advanced, advancedOpen: advanced.some(g => g.choices.some(c => c.selected)) };
 }
 
 /** The sentence view's rows, built once: the item placed by its behaviour model, or (no item) each home's list */
@@ -508,7 +515,7 @@ export function overtimeShown(ed: EditorState): string | undefined {
  * the lines that would stay in the table. Read only: the lines are edited as on-use macros.
  */
 export function onUseShown(ed: EditorState): { rules: string, stay: string[] } | undefined {
-  const holder = ed.document instanceof Item || ed.document instanceof Actor ? ed.document as Item.Implementation | Actor.Implementation : undefined;
+  const holder = ed.document instanceof Item ? ed.document as Item.Implementation : undefined;
   if (!holder) return undefined;
   try {
     const { entries, problems } = onUseConversion(holder);
