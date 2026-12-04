@@ -58,6 +58,7 @@ export const {
   overlayNoteFor,
   overlayReach,
   overlaySummary,
+  overlayRemovedParts,
   overlaysOn,
   overtimeEntries,
   recipe,

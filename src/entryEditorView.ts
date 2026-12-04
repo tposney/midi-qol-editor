@@ -1,7 +1,7 @@
 import { i18n, MODULE_ID } from "./midi.js";
 import { actionLabel, applyingActivity, entryChecks, eventRecord, registeredEvents } from "./midi.js";
 import { storedWhoName } from "./midi.js";
-import { describeRuleFor, itemOfEffect, matchesRole, ruleFor, unusedRuleFor } from "./midi.js";
+import { describeRuleFor, itemOfEffect, matchesRole, overlayRemovedParts, ruleFor, unusedRuleFor } from "./midi.js";
 import type { Entry, EntryHome } from "./midi.js";
 import { entrySentence, triggerGroups } from "./midi.js";
 import { triggersFor, triggerTypeOf } from "./midi.js";
@@ -183,6 +183,12 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
     // Its first-form area rules read into its rules (not yet saved): no longer the area's own
     if (h.card?.area?.converted && data.regionBehavior && typeof data.regionBehavior === "object") (data.regionBehavior as { rules?: unknown[] }).rules = [];
   }
+  // What an overlay acting on the item takes away (hidden or suppressed by its marker) isn't part of it
+  if (root) {
+    const removed = overlayRemovedParts(root as Item.Implementation);
+    for (const id of removed.activities) delete stored.system?.activities?.[id];
+    if (removed.effects.size && Array.isArray(stored.effects)) stored.effects = (stored.effects as { _id?: string }[]).filter(e => !removed.effects.has(e._id ?? ""));
+  }
   const item = behaviourItem(stored);
   const drafts = (kind: EntryHome, id?: string) => ed.homes[homeAt(kind, id)]?.drafts.map(d => entryForSave(d)) ?? [];
   item.entries = drafts("item");
@@ -222,8 +228,9 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
     if (activity && !activity.name && chosen.length === 1 && chosen[0] === activity) return item.name;
     return activity?.name || (title ? i18n(title) : activity?.type) || id;
   };
-  // An activity or effect can be removed (at Save), except from what an overlay only draws
-  const removable = !ed.overlay || ed.overlay.show === "overlay";
+  // An activity or effect can be removed (at Save), except from what an overlay only draws; from an overlay's result
+  // being edited, removing one of the base's makes the overlay take it away
+  const removable = !ed.overlay || ed.overlay.show === "overlay" || (overlayWorking(ed) && overlayEditable(ed));
   const removal = (at: number) => removable && at >= 0 && ed.homes[at] && ed.homes[at].kind !== "item" ? { canRemove: true, removed: !!ed.homes[at].removed } : {};
   // An overlay drawn as the item it makes: what it added and changed
   const marks = ed.overlay?.marks;

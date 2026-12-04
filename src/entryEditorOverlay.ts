@@ -68,7 +68,7 @@ export function overlayEditable(ed: EditorState): boolean {
 
 /**
  * What of the working copy an overlay can't say, as it stands: a row of the base changed (the overlay only adds, so
- * the base's still runs beside it) or removed, an activity or effect of the base removed.
+ * the base's still runs beside it) or removed. An activity or effect of the base removed it can say (it takes it away).
  */
 export function overlayLimits(ed: EditorState): string[] {
   const base = ed.overlay?.base;
@@ -89,11 +89,6 @@ export function overlayLimits(ed: EditorState): string[] {
       if (!now) limits.push(say("RowRemoved", { name, home: home.label }));
       else if (JSON.stringify(now) !== JSON.stringify(entry)) limits.push(say("RowChanged", { name, home: home.label }));
     }
-  }
-  const working = ed.root;
-  if (working) {
-    for (const activity of activities(base)?.contents ?? []) if (!activities(working)?.get(activity.id)) limits.push(say("PartRemoved", { name: activity.name || activity.id }));
-    for (const effect of base.effects) if (!working.effects.get(effect.id!)) limits.push(say("PartRemoved", { name: effect.name }));
   }
   return limits;
 }
@@ -119,7 +114,8 @@ export async function overlayContext(ed: EditorState) {
     // What saving will reach, and what of the edit an overlay can't say
     reach: overlayWorking(ed) ? game.i18n?.format("midi-qol.Overlay.Part.Reach", { n: String(overlayReach(item)) }) : "",
     limits: overlayWorking(ed) ? overlayLimits(ed) : [],
-    count: summary.groups.reduce((n, group) => n + group.rows.length, 0),
+    // Its changed fields and what else it carries (entries, parts added or taken away)
+    count: summary.groups.reduce((n, group) => n + group.rows.length, 0) + summary.parts.length + (summary.entries ? 1 : 0),
     shows: ed.overlay?.base ? OVERLAY_SHOWS.map(value => ({ value, label: say(`Show.${value}`), active: value === ed.overlay?.show })) : undefined,
     groups: summary.groups.map(group => ({
       label: group.label || say("Item"),
@@ -127,7 +123,8 @@ export async function overlayContext(ed: EditorState) {
     })),
     parts: [
       ...(summary.entries ? [say("Entries", { n: String(summary.entries) })] : []),
-      ...summary.parts.map(part => say(`${part.kind}.${part.whole === undefined ? "any" : part.whole ? "whole" : "entries"}`, { name: part.name, n: String(part.entries) }))
+      ...summary.parts.map(part => part.removed ? say(`${part.enchantment ? "enchantment" : part.kind}.removed`, { name: part.name })
+        : say(`${part.kind}.${part.whole === undefined ? "any" : part.whole ? "whole" : "entries"}`, { name: part.name, n: String(part.entries) }))
     ]
   };
 }
