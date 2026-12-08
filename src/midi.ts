@@ -30,6 +30,7 @@ export const {
   conditionInWords,
   conditionText,
   configOptions,
+  configSchema,
   contributedEventText,
   defineService,
   describeRuleFor,

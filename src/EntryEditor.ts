@@ -19,7 +19,7 @@ import { editorSections } from "./midi.js";
 import { CHANGE_OFFERS } from "./useChangeOffers.js";
 import { readSections, saveSections, sectionContext, sectionProblems, sectionView, SECTION_PART, SECTION_TEMPLATE } from "./entryEditorSections.js";
 import { isOwnSheet, setRulesOpener } from "./midi.js";
-import { mountEntries } from "./midi.js";
+import { configSchema, mountEntries } from "./midi.js";
 
 /**
  * A sentence chip's part as the pane form's input: the rule's trigger, who, condition or choice, or an action's type
@@ -659,6 +659,15 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       void (mode === "default" ? item.unsetFlag(MODULE_ID, "overlayMode") : item.setFlag(MODULE_ID, "overlayMode", mode)).then(() => this.#reopen());
     });
     this.#wirePicker();
+    // The item's settings: midi's rules form, drawing only them (a change kept for the editor's Save)
+    const settingsPane = this.element.querySelector<HTMLElement>("[data-midi-settings-form]");
+    const settingsHome = this.ed.homes.find(h => h.settings);
+    if (settingsPane && settingsHome?.settings) {
+      const values = settingsHome.settings.values;
+      mountEntries(settingsPane, { single: true, home: "item", get: () => [], set: async () => undefined,
+        settings: { fields: configSchema(settingsHome.document as Item.Implementation), values: () => values,
+          save: async (key: string, value: unknown) => { if (value === undefined) delete values[key]; else values[key] = value; } } });
+    }
     const name = this.ed.focus;
     this.ed.focus = undefined;
     // The selected entry's form (the sentence view's pane), drawn from its data models; a chip's part focused

@@ -66,7 +66,7 @@ export function settingsContext(ed: EditorState, h: Home, author: boolean) {
   };
 }
 
-/** The settings' fields read into the item's home */
+/** The settings' declarations read into the item's home (their values are set in midi's form: EntryEditor's settings mount) */
 export function readSettings(ed: EditorState, data: Record<string, unknown>) {
   const h = ed.homes.find(home => home.settings);
   if (!h?.settings) return;
@@ -75,13 +75,6 @@ export function readSettings(ed: EditorState, data: Record<string, unknown>) {
     h.settings.problem = undefined;
     try { if (!Array.isArray(JSON.parse(data.cfgSpec || "[]"))) h.settings.problem = i18n("midi-qol.EntryEditor.Settings.SpecProblem"); }
     catch (err) { h.settings.problem = `${i18n("midi-qol.EntryEditor.Settings.SpecProblem")}: ${(err as Error).message}`; }
-  }
-  for (const f of settingsFields(h)) {
-    const name = `cfg.${f.key}`;
-    if (f.type === "checkbox") { if (name in data) h.settings.values[f.key] = !!data[name]; continue; }
-    if (!(name in data)) continue;
-    const raw = data[name];
-    h.settings.values[f.key] = f.type === "number" ? (raw === "" || raw === null ? undefined : Number(raw)) : String(raw ?? "");
   }
 }
 

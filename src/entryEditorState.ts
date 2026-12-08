@@ -86,10 +86,11 @@ export function effectSummary(document: unknown): { statuses: string, changes: s
   const raw = (effect.system?.changes ?? (effect as { changes?: unknown[] }).changes ?? []) as { key?: string, mode?: number, type?: string, value?: unknown }[];
   const changes = raw.filter(c => c.key).map(c => `${changeLabel(effect, c.key!)} ${CHANGE_MODES[String(c.type ?? c.mode ?? "2")] ?? ""} ${String(c.value ?? "")}`.replace(/\s+/g, " ").trim());
   // Only an effect that has a duration says how long ("None" says nothing)
-  const lasting = effect._source.duration as { value?: number | null, rounds?: number | null, seconds?: number | null, turns?: number | null } | undefined;
+  // Foundry 14: a duration is value and units (rounds, seconds, turns are deprecated getters)
+  const lasting = effect._source.duration as { value?: number | null } | undefined;
   // With what else ends it (DAE's special durations, by their labels)
   const special = ((effect.flags as { dae?: { specialDuration?: string[] } }).dae?.specialDuration ?? []).map(id => specialDurationChoices[id] ?? id);
-  const duration = [lasting?.value || lasting?.rounds || lasting?.seconds || lasting?.turns ? effect.duration?.label ?? "" : "",
+  const duration = [lasting?.value ? effect.duration?.label ?? "" : "",
     ...(special.length ? [i18n("midi-qol.EntryEditor.Effect.Until").replace("{what}", special.join(", "))] : [])].filter(Boolean).join(", ");
   return statuses || changes.length || duration ? { statuses, changes, duration } : undefined;
 }
