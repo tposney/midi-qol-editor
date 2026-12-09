@@ -59,7 +59,7 @@ export function changesOf(effect: ActiveEffect.Implementation): { rows: Record<s
   return { rows, path, stored: JSON.stringify(rows), ends, endsStored: JSON.stringify(ends) };
 }
 
-export const CHANGE_MODES: Record<string, string> = { "0": "custom", "1": "×", "2": "+", "3": "≤", "4": "≥", "5": "=", custom: "custom", multiply: "×", add: "+", downgrade: "≤", upgrade: "≥", override: "=" };
+export const CHANGE_MODES: Record<string, string> = { "0": "custom", "1": "×", "2": "+", "3": "↓", "4": "↑", "5": "=", custom: "custom", multiply: "×", add: "+", downgrade: "↓", upgrade: "↑", override: "=" };
 
 /** A change's key as the system labels its field (an item's for an enchantment or an item's effect, else an actor's), else the key */
 export function changeLabel(effect: ActiveEffect.Implementation, key: string): string {

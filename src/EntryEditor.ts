@@ -188,6 +188,17 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (block) { block.classList.add("midi-qol-view-opened"); block.scrollIntoView({ block: "center" }); }
   }
 
+  /** A rule shown open for editing: the one with this id, in the home of this document */
+  showRule(rule: { uuid: string, id: string }) {
+    const at = this.ed.homes.findIndex(h => h.document.uuid === rule.uuid);
+    const index = at < 0 ? -1 : this.ed.homes[at].drafts.findIndex(d => d.entry.id === rule.id);
+    if (index < 0) return;
+    this.ed.at = at;
+    this.ed.selected = index;
+    this.ed.expanded = true;
+    this.ed.picker = undefined;
+  }
+
   /** An overlay drawn as the item it makes, or its base, is read: only the overlay item itself is edited here */
   get isEditable(): boolean {
     if (overlayWorking(this.ed)) return overlayEditable(this.ed);
@@ -1311,6 +1322,17 @@ async function offerAsDefault(types: string[]) {
   await game.settings.set(EDITOR_ID, "defaultSheetOffered", true);
 }
 
+type Sheet = { window: Parameters<typeof headerSwitch>[0]["window"], position: { left?: number | null, top?: number | null }, close(): Promise<unknown> };
+/** A sheet swapped for the item view of its document, where the sheet was; `rule`: the rule shown open */
+export function toEvents(app: Pick<Sheet, "position" | "close">, document: EntryDocument, rule?: { uuid: string, id: string }) {
+  const { left, top } = app.position;
+  // One item view for a document: its sheet, or the one already open (not a second with its own drafts)
+  const view = itemViewOf(document, { left, top });
+  if (rule) view.showRule(rule);
+  void view.render({ force: true, position: { left, top } });
+  void app.close();
+}
+
 /** The editor's header button on item, effect and activity sheets (GMs and the document's owners) */
 export function registerEntryEditorControls() {
   // The view the window was last in
@@ -1329,16 +1351,9 @@ export function registerEntryEditorControls() {
   // "Edit as overlay" on an item from a compendium: the world's overlay for it, opened as the item it makes
   setOverlayOpener(overlay => void itemViewOf(overlay as unknown as EntryDocument).render({ force: true }));
   // A sheet's header button swaps it for the events view of its document, where the sheet was (the editor's swaps back)
-  type Sheet = { window: Parameters<typeof headerSwitch>[0]["window"], position: { left?: number | null, top?: number | null }, close(): Promise<unknown> };
-  const toEvents = (app: Sheet, document: EntryDocument) => {
-    const { left, top } = app.position;
-    // One item view for a document: its sheet, or the one already open (not a second with its own drafts)
-    void itemViewOf(document, { left, top }).render({ force: true, position: { left, top } });
-    void app.close();
-  };
   const swap = (app: Sheet, document: EntryDocument) => headerSwitch(app, "fa-solid fa-diagram-project", "midi-qol.EntryEditor.ToEvents", () => toEvents(app, document));
   // The rules summary midi draws on the system's sheets opens this view
-  setRulesOpener((sheet, document) => toEvents(sheet as unknown as Sheet, document));
+  setRulesOpener((sheet, document, _holders, rule) => toEvents(sheet as unknown as Sheet, document, rule));
   Hooks.on("renderDocumentSheetV2", (app: foundry.applications.api.DocumentSheetV2.Any) => {
     const document = app.document;
     // A sheet of an item or effect (the system's; the item's other sheet, opened from the item view): the way to the item view

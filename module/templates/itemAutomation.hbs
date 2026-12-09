@@ -2,7 +2,7 @@
     <div class="midi-qol-item-automation-title"><i class="fa-solid fa-diagram-project"></i> <strong>{{localize "midi-qol.ItemAutomation.Title"}}</strong>
         {{#if canEdit}}<button type="button" class="midi-qol-item-automation-edit" data-midi-open-entries><i class="fa-solid fa-pen"></i> {{localize "midi-qol.ItemAutomation.Edit"}}</button>{{/if}}</div>
     {{#*inline "midiRow"}}
-    <div class="midi-qol-item-automation-sentence">
+    <div class="midi-qol-item-automation-sentence" data-home="{{home}}" data-index="{{index}}">
         {{#each lines}}<div style="padding-left: {{indent}}px">{{#each parts}}{{text}} {{/each}}</div>{{/each}}
         {{#if options}}<div class="hint">{{options}}</div>{{/if}}
     </div>
@@ -52,7 +52,7 @@
         {{#each macros}}<div class="midi-qol-item-automation-line"><i class="fa-solid fa-code"></i> {{sentence}}</div>{{/each}}
         {{/with}}
         {{#each sentences}}
-        <div class="midi-qol-item-automation-sentence">
+        <div class="midi-qol-item-automation-sentence" data-home="{{home}}" data-index="{{index}}">
             {{#each lines}}<div style="padding-left: {{indent}}px">{{#each parts}}{{text}} {{/each}}</div>{{/each}}
             {{#if options}}<div class="hint">{{options}}</div>{{/if}}
         </div>

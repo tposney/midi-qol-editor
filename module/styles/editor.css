@@ -112,6 +112,9 @@
 .midi-qol-item-automation-block .midi-qol-item-automation-block { margin-left: 0.8rem; }
 .midi-qol-item-automation-block > .midi-qol-item-automation-line, .midi-qol-item-automation-block > .midi-qol-item-automation-sentence { margin-left: 0.6rem; }
 .midi-qol-item-automation-line, .midi-qol-item-automation-sentence { margin: 0.1rem 0 0.25rem; }
+.midi-qol-rules-tab .midi-qol-item-automation { margin-top: 0; border-top: none; }
+.midi-qol-rules-tab .midi-qol-item-automation-sentence { cursor: pointer; border-radius: 3px; }
+.midi-qol-rules-tab .midi-qol-item-automation-sentence:hover { background: rgba(127, 127, 127, 0.15); }
 .midi-qol-item-overlay { display: flex; align-items: center; gap: 0.4rem; }
 .midi-qol-item-overlay select { margin-left: auto; width: auto; flex: 0 0 auto; }
 .midi-qol-entry-editor .midi-qol-activity-basics { font-size: var(--font-size-12, 12px); margin-top: -0.1rem; }
