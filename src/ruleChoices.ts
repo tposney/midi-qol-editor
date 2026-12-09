@@ -3,8 +3,8 @@ import { entriesOfDocument, register, type FieldOption } from "./midi.js";
 /*
  * The choices an item's rules make, for the condition builder's choice phrases (midi's lists `ruleChoices` and
  * `ruleChoiceValues`, which midi leaves empty): each rule's own `choose` (kept under the rule's id) and each `ask`
- * action (under its id), on the item, its activities and its effects. Values are every choice's options, labelled
- * with their choice (the builder can't narrow one slot by another).
+ * action (under its id), on the item, its activities and its effects, by their labels (read in sentences too). Values
+ * are every choice's options (the builder can't narrow one slot by another).
  */
 
 type Option = string | { value: string, label?: string };
@@ -46,8 +46,8 @@ function lists({ parent }: { parent?: Actor | Item | null } = {}): Record<string
   if (!(parent instanceof Item)) return {};
   const choices = itemRuleChoices(parent as Item.Implementation);
   return {
-    ruleChoices: choices.map(c => ({ value: c.id, label: c.label === c.id ? c.id : `${c.label} (${c.id})` })),
-    ruleChoiceValues: [...new Map(choices.flatMap(c => c.options.map(o => [optionValue(o), { value: optionValue(o), label: `${c.label}: ${optionLabel(o)}` }] as const))).values()]
+    ruleChoices: choices.map(c => ({ value: c.id, label: c.label })),
+    ruleChoiceValues: [...new Map(choices.flatMap(c => c.options.map(o => [optionValue(o), { value: optionValue(o), label: optionLabel(o) }] as const))).values()]
   };
 }
 

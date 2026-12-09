@@ -727,7 +727,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         const focused = name ? paneFocus(name) : undefined;
         // A chip's part is shown: its step opened
         const field = focused?.field ?? "";
-        const stepOfFocus = !focused ? undefined : focused.type !== undefined || focused.at?.includes(".do") ? "do"
+        // An action's own step (do.N, its top action's place)
+        const stepOfFocus = !focused ? undefined : focused.type !== undefined || focused.at?.includes(".do") ? `do.${/^\d+\.do\.(\d+)/.exec(focused.type ?? focused.at ?? "")?.[1] ?? 0}`
           : /^(on|distance)/.test(field) ? "when" : field === "if" ? "if" : /^(choose|offer)/.test(field) ? "ask" : field.startsWith("who") ? "who" : "more";
         if (stepOfFocus) { this.#steps.delete(`-${stepOfFocus}`); this.#steps.add(`+${stepOfFocus}`); }
         // Moving its fields takes the focus midi's form gave one: given back
