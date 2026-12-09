@@ -1,6 +1,6 @@
 # Midi QOL Editor
 
-The item view for [Midi QOL](https://github.com/tposney/midi-qol) 15 and D&D 5e 6.1: everything an item does, read as
+The item view for [Midi QOL](https://github.com/tposney/midi-qol) (midi-next, 14.20 or later) and D&D 5e 6.1: everything an item does, read as
 sentences in one window and edited there.
 
 Midi QOL itself edits rules on each sheet (an activity's Rules tab, an item's or effect's Midi QOL settings), as a form

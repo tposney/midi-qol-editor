@@ -9,7 +9,7 @@ import { support, onUseMacroOptions } from "./midi.js";
 import { changeOffersFor } from "./useChangeOffers.js";
 import { type Home, changeLabel, effectSummary, isActivity, type EditorState } from "./entryEditorState.js";
 import { cardMacros } from "./entryEditorView.js";
-import { draftOf, editedItem, entryForSave } from "./entryEditorHomes.js";
+import { draftOf, editedItem, entryForSave, effectNames } from "./entryEditorHomes.js";
 
 /* The entry editor's activity card, item settings and effect changes: functions of its state (entryEditorState.ts) */
 
@@ -248,7 +248,7 @@ export function cardContext(ed: EditorState, h: Home, at: number) {
   const branches = shownBranches.map(b => {
     const index = h.drafts.findIndex(d => isBranchEntry(entryForSave(d)) === b.branch);
     const entry = index >= 0 ? entryForSave(h.drafts[index]) : undefined;
-    const sentence = entry ? entrySentence(entry, { home: "activity", activities }) : undefined;
+    const sentence = entry ? entrySentence(entry, { home: "activity", activities, effects: effectNames(ed) }) : undefined;
     // The branch says when: its own entry's trigger line is left out, its condition kept
     const condition = sentence?.lines[0]?.parts.slice(2) ?? [];
     const lines = sentence ? [...(condition.length ? [{ indent: 0, parts: condition }] : []), ...sentence.lines.slice(1)] : [];

@@ -70,9 +70,17 @@ export function changeLabel(effect: ActiveEffect.Implementation, key: string): s
   const models = Object.values((onItem ? CONFIG.Item.dataModels : CONFIG.Actor.dataModels) as unknown as Record<string, Model>);
   for (const model of models) {
     const label = model.schema?.getField(path)?.label;
-    if (label) return i18n(label);
+    if (label) return [keyedName(path), i18n(label)].filter(Boolean).join(" ");
   }
   return path;
+}
+
+/** Which one a keyed path is about: the ability, skill or tool it names (`abilities.con.value`: Constitution) */
+function keyedName(path: string): string {
+  const [table, key] = path.split(".");
+  if (!["abilities", "skills", "tools"].includes(table) || !key) return "";
+  const entry = (CONFIG as unknown as { DND5E?: Record<string, Record<string, { label?: string }>> }).DND5E?.[table]?.[key];
+  return entry?.label ? i18n(entry.label) : "";
 }
 
 /** What an effect does while it lasts: its statuses, its changes, how long */
@@ -84,7 +92,7 @@ export function effectSummary(document: unknown): { statuses: string, changes: s
     return status?.name ? i18n(status.name) : id;
   }).join(", ");
   const raw = (effect.system?.changes ?? (effect as { changes?: unknown[] }).changes ?? []) as { key?: string, mode?: number, type?: string, value?: unknown }[];
-  const changes = raw.filter(c => c.key).map(c => `${changeLabel(effect, c.key!)} ${CHANGE_MODES[String(c.type ?? c.mode ?? "2")] ?? ""} ${String(c.value ?? "")}`.replace(/\s+/g, " ").trim());
+  const changes = raw.filter(c => c.key).map(c => `${changeLabel(effect, c.key!)} ${CHANGE_MODES[String(c.type ?? c.mode ?? "2")] ?? ""} ${String(c.value ?? "")}`.replace(/\s+/g, " ").replace(/\+ -(?=\d)/, "− ").trim());
   // Only an effect that has a duration says how long ("None" says nothing)
   // Foundry 14: a duration is value and units (rounds, seconds, turns are deprecated getters)
   const lasting = effect._source.duration as { value?: number | null } | undefined;

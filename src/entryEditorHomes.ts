@@ -122,6 +122,11 @@ export function problemsOf(ed: EditorState, draft: Draft, drafts: Draft[] = ed.d
 }
 
 /** The item whose activities an entry may name (the activity's item, the item, an effect's item) */
+/** The edited item's effects by id and name (a sentence names them) */
+export function effectNames(ed: EditorState): { id: string, name?: string }[] {
+  return (editedItem(ed)?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name }));
+}
+
 export function editedItem(ed: EditorState): Item.Implementation | undefined {
   if (ed.root) return ed.root;
   if (isActivity(ed.document)) return ed.document.item;

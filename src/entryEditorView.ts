@@ -15,7 +15,7 @@ import { addKindDefs } from "./cardServices.js";
 import { automationNotes } from "./midi.js";
 import { isBranchEntry } from "./activityCard.js";
 import { type Home, type Draft, BEFORE_OUTCOMES, effectSummary, type EditorState } from "./entryEditorState.js";
-import { subject, editedItem, entryForSave } from "./entryEditorHomes.js";
+import { subject, editedItem, entryForSave, effectNames } from "./entryEditorHomes.js";
 import { overlayWorking, overlayEditable } from "./entryEditorOverlay.js";
 import { settingsContext, cardContext } from "./entryEditorCard.js";
 
@@ -35,7 +35,7 @@ export function ruleSentences(ed: EditorState, h: Home, activities: Parameters<t
   const entries = h.kind === "item" ? rule.entries ?? []
     : (h.kind === "activity" ? rule.activities : rule.effects)?.filter(r => matchesRole(role, r.match)).flatMap(r => r.entries) ?? [];
   return entries.map(entry => {
-    const sentence = entrySentence(entry, { home: subject(ed, h), activities });
+    const sentence = entrySentence(entry, { home: subject(ed, h), activities, effects: effectNames(ed) });
     return { lines: sentence.lines.map(line => ({ indent: line.indent, text: line.parts.map(part => part.text).join(" ") })), options: sentence.options, entry };
   });
 }
@@ -62,7 +62,7 @@ export function ruleNotice(ed: EditorState, h: Home): string | undefined {
 /** The pane's section leads: the entry's trigger and condition as the sentence says them */
 export function paneWords(ed: EditorState, draft: Draft, home: Home) {
   const activities = [...((editedItem(ed)?.system as { activities?: Iterable<{ id: string, name?: string }> } | undefined)?.activities ?? [])];
-  const parts = entrySentence(entryForSave(draft), { home: subject(ed, home), activities }).lines.flatMap(line => line.parts);
+  const parts = entrySentence(entryForSave(draft), { home: subject(ed, home), activities, effects: effectNames(ed) }).lines.flatMap(line => line.parts);
   const said = (focus: string) => parts.filter(part => (part as { focus?: string }).focus === focus).map(part => part.text).join(" ").trim();
   return { when: said("on") || i18n("midi-qol.ItemView.Pane.NoTrigger"), if: said("if") || i18n("midi-qol.ItemView.Pane.NoCondition") };
 }
@@ -108,7 +108,7 @@ export function sentences(ed: EditorState) {
       automations: automations(ed, h),
       sentences: h.drafts.map((draft, index) => {
         const entry = entryForSave(draft);
-        const sentence = entrySentence(entry, { home: subject(ed, h), activities });
+        const sentence = entrySentence(entry, { home: subject(ed, h), activities, effects: effectNames(ed) });
         const on = [entry.on ?? []].flat();
         const who = entry.who && !Array.isArray(entry.who) && entry.who.is !== "near" ? entry.who.is : undefined;
         return {

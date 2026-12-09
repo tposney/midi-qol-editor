@@ -21,7 +21,7 @@ export function isBranchEntry(entry: Entry): ActivityBranch | undefined {
   if (!branch) return undefined;
   const on = [entry.on].flat();
   if (on.length !== 1 || on[0] !== BRANCH_EVENT[branch]) return undefined;
-  if (entry.offer || entry.choose || entry.limit || entry.group || entry.activity || entry.who) return undefined;
+  if (entry.offer || entry.choose || entry.limit || entry.group || entry.activity || entry.who || entry.cost || entry.distance || entry.stacks) return undefined;
   return branch;
 }
 

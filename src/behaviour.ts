@@ -507,7 +507,10 @@ export function behaviourItem(source: Stored, extra: Entry[] = []): BehaviourIte
   const flags = record(source.flags);
   const macro = text(record(record(flags.dae).macro).command) ?? text(record(record(flags.itemacro).macro).command);
   // onUse macros by name, CAT's or CPR's code: none of it is the item's own text to read
-  const unseen = !!text(midi.onUseMacroName) || !!record(flags.cat).macros || !!record(flags["chris-premades"]).info
+  // CAT's macros, but for midi's notes macro (it shows an automation's notes in the medkit: it uses nothing)
+  const catMacros = Object.values(record(record(flags.cat).macros)).flatMap(list => Array.isArray(list) ? list as Stored[] : [])
+    .filter(ref => !(ref.identifier === "automation-notes" && ["midi-qol", "midi-qol-content"].includes(String(ref.source))));
+  const unseen = !!text(midi.onUseMacroName) || catMacros.length > 0 || !!record(flags["chris-premades"]).info
     || effects.some(e => e.runsMacro);
   const ammunition = source.type === "consumable" && record(system.type).value === "ammo";
   return {
