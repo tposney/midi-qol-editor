@@ -1,5 +1,7 @@
 import { i18n, MODULE_ID } from "./midi.js";
-import { actionLabel, applyingActivity, entryChecks, eventRecord, registeredEvents } from "./midi.js";
+import { actionLabel, applyingActivity, eventRecord, registeredEvents } from "./midi.js";
+import { entryChecks } from "./runRecord.js";
+import { choiceWords } from "./ruleChoices.js";
 import { storedWhoName } from "./midi.js";
 import { describeRuleFor, itemOfEffect, matchesRole, overlayRemovedParts, ruleFor, unusedRuleFor } from "./midi.js";
 import type { Entry, EntryHome } from "./midi.js";
@@ -88,10 +90,14 @@ export function sentences(ed: EditorState) {
   /** The entry's latest check: on the document itself, or on an applied copy of this item's effect */
   const checkOf = (h: Home, id: string) => checks.findLast(c => c.entry === id && (c.document === h.document.uuid
     || (h.kind === "effect" && !!rootUuid && c.name === h.document.name && !!c.origin?.startsWith(rootUuid))));
-  const runText = (check: NonNullable<ReturnType<typeof checkOf>>) => game.i18n?.format(`midi-qol.EntryEditor.Run.${check.outcome}`, {
-    time: new Date(check.at).toLocaleTimeString(), event: eventLabels.get(check.event) ?? check.event,
-    actions: (check.actions ?? []).map(key => actionLabel(key)).join(", ") || "—"
-  }) ?? check.outcome;
+  const runText = (check: NonNullable<ReturnType<typeof checkOf>>) => {
+    const text = game.i18n?.format(`midi-qol.EntryEditor.Run.${check.outcome}`, {
+      time: new Date(check.at).toLocaleTimeString(), event: eventLabels.get(check.event) ?? check.event,
+      actions: (check.actions ?? []).map(key => actionLabel(key)).join(", ") || "—"
+    }) ?? check.outcome;
+    const chose = choiceWords(editedItem(ed) as Item.Implementation | undefined, check.choices);
+    return chose ? `${text}, ${game.i18n?.format("midi-qol.EntryEditor.Run.Chose", { choices: chose }) ?? chose}` : text;
+  };
   const lastRun = (h: Home, id: string): string | undefined => {
     if (!ed.showRuns) return undefined;
     const check = checkOf(h, id);

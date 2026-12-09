@@ -42,6 +42,23 @@ export function itemRuleChoices(item: Item.Implementation): Choice[] {
   return [...new Map(found.map(c => [c.id, c])).values()];
 }
 
+/** A use's choices in words: those the item's rules make (each by its label and its option's), else every one as stored */
+export function choiceWords(item: Item.Implementation | undefined, choices: Record<string, unknown> | undefined): string {
+  if (!choices) return "";
+  const known = item ? itemRuleChoices(item) : [];
+  const said = (value: unknown, choice?: Choice): string => {
+    if (Array.isArray(value)) return value.map(v => said(v, choice)).join(", ");
+    if (typeof value === "string") { const option = choice?.options.find(o => optionValue(o) === value); return option ? optionLabel(option) : value; }
+    if (value && typeof value === "object") { const named = value as { label?: unknown, name?: unknown }; return String(named.label ?? named.name ?? JSON.stringify(value)); }
+    return String(value);
+  };
+  const ids = Object.keys(choices).filter(id => known.some(c => c.id === id));
+  return (ids.length ? ids : Object.keys(choices)).map(id => {
+    const choice = known.find(c => c.id === id);
+    return `${choice?.label ?? id}: ${said(choices[id], choice)}`;
+  }).join("; ");
+}
+
 function lists({ parent }: { parent?: Actor | Item | null } = {}): Record<string, FieldOption[]> {
   if (!(parent instanceof Item)) return {};
   const choices = itemRuleChoices(parent as Item.Implementation);

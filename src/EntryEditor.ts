@@ -19,6 +19,7 @@ import { editorSections } from "./midi.js";
 import { CHANGE_OFFERS } from "./useChangeOffers.js";
 import { readSections, saveSections, sectionContext, sectionProblems, sectionView, SECTION_PART, SECTION_TEMPLATE } from "./entryEditorSections.js";
 import { isOwnSheet, setRulesOpener } from "./midi.js";
+import { onEntryCheck } from "./runRecord.js";
 import { configSchema, mountEntries } from "./midi.js";
 import { arrangeInspector } from "./inspector.js";
 
@@ -1348,6 +1349,22 @@ export function registerEntryEditorControls() {
   };
   if (game.ready) registerSheet();
   else Hooks.once("ready", registerSheet);
+  // A rule's check: the open item views it concerns drawn again (their last runs and marks), once for a use's many
+  const concerned = new Set<EntryEditor>();
+  let pending: number | undefined;
+  onEntryCheck(check => {
+    for (const app of foundry.applications.instances.values()) {
+      if (!(app instanceof EntryEditor) || !app.rendered) continue;
+      const root = app.ed.root?.uuid;
+      if (app.ed.homes.some(h => h.document.uuid === check.document) || (!!root && !!check.origin?.startsWith(root))) concerned.add(app);
+    }
+    if (!concerned.size || pending !== undefined) return;
+    pending = window.setTimeout(() => {
+      pending = undefined;
+      for (const app of concerned) if (app.rendered) void app.render();
+      concerned.clear();
+    }, 300);
+  });
   // "Edit as overlay" on an item from a compendium: the world's overlay for it, opened as the item it makes
   setOverlayOpener(overlay => void itemViewOf(overlay as unknown as EntryDocument).render({ force: true }));
   // A sheet's header button swaps it for the events view of its document, where the sheet was (the editor's swaps back)

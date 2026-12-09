@@ -2,6 +2,7 @@ import { EntryEditor, registerEntryEditorControls } from "./EntryEditor.js";
 import { registerItemAutomationSection } from "./itemAutomationSection.js";
 import { registerCardContributors } from "./cardServices.js";
 import { registerRuleChoices } from "./ruleChoices.js";
+import { registerRunRecord } from "./runRecord.js";
 
 /** The item view's services and contributors, its window on midi's API, its buttons on the sheets */
 export async function start() {
@@ -21,6 +22,7 @@ export async function start() {
     "modules/midi-qol-editor/templates/itemAutomation.hbs",
     "modules/midi-qol-editor/templates/editorSection.hbs"
   ]);
+  registerRunRecord();
   registerCardContributors();
   registerRuleChoices();
   registerEntryEditorControls();

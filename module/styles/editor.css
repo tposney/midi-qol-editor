@@ -42,8 +42,8 @@
 .midi-qol-entry-editor .midi-qol-entry-home.empty .midi-qol-entry-home-label { flex: 1; margin: 0; border-bottom: 0; font-size: var(--font-size-14); opacity: 0.85; }
 .midi-qol-entry-editor .midi-qol-entry-home.empty .midi-qol-entry-choice-line, .midi-qol-entry-editor .midi-qol-entry-home.empty .midi-qol-entry-recipes { flex: 0 0 100%; }
 .midi-qol-entry-editor .midi-qol-entry-views-gap { flex: 1; }
-.midi-qol-entry-editor .midi-qol-entry-run { font-size: var(--font-size-12); opacity: 0.9; }
-.midi-qol-entry-editor .midi-qol-entry-run-mark { font-size: var(--font-size-12); opacity: 0.7; }
+.midi-qol-entry-editor .midi-qol-entry-run { font-size: var(--font-size-12); color: #d97706; font-weight: bold; }
+.midi-qol-entry-editor .midi-qol-entry-run-mark { font-size: var(--font-size-12); color: #d97706; }
 .midi-qol-entry-editor .midi-qol-entry-run-mark.ran { color: var(--color-level-success, #18520b); opacity: 1; }
 .midi-qol-entry-editor .midi-qol-view-resources { margin: 0 0 0.3rem; }
 .midi-qol-entry-editor .midi-qol-view-was { margin-left: 0.25rem; font-size: var(--font-size-12); opacity: 0.75; }
