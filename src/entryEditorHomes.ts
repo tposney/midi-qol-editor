@@ -23,6 +23,35 @@ export function load(ed: EditorState, document: EntryDocument) {
   }
   relabelActivities(ed);
   ed.at = Math.max(0, ed.homes.findIndex(home => same(home.document, document)));
+  ed.groups = sameRuleEffects(ed);
+}
+
+/** The item's effects that are alike but for their changes: the same rules, statuses, lasting and way of being given */
+function sameRuleEffects(ed: EditorState): number[][] {
+  const alike = new Map<string, number[]>();
+  ed.homes.forEach((home, at) => {
+    const effect = home.document;
+    if (home.kind !== "effect" || !(effect instanceof ActiveEffect) || !home.drafts.length) return;
+    const source = effect._source as { transfer?: boolean, type?: string, duration?: unknown, statuses?: string[], flags?: { dae?: { specialDuration?: string[] } } };
+    const key = JSON.stringify([home.stored, !!source.transfer, source.type ?? "", source.duration ?? null, [...(source.statuses ?? [])].sort(), source.flags?.dae?.specialDuration ?? []]);
+    alike.set(key, [...(alike.get(key) ?? []), at]);
+  });
+  return [...alike.values()].filter(group => group.length > 1);
+}
+
+/** A group's rules are its first effect's: the others' follow what is edited there */
+export function syncGroups(ed: EditorState): void {
+  for (const [first, ...others] of ed.groups) {
+    const lead = ed.homes[first];
+    if (!lead) continue;
+    const rules = JSON.stringify(lead.drafts.map(d => entryForSave(d)));
+    for (const at of others) {
+      const home = ed.homes[at];
+      if (!home || JSON.stringify(home.drafts.map(d => entryForSave(d))) === rules) continue;
+      home.drafts = (JSON.parse(rules) as Entry[]).map(entry => ({ entry, raw: { do: JSON.stringify(entry.do ?? [], null, 2), choose: entry.choose ? JSON.stringify(entry.choose, null, 2) : "" }, problems: [] }));
+      for (const draft of home.drafts) draft.problems = problemsOf(ed, draft, home.drafts);
+    }
+  }
 }
 
 /** A document's home: its entries as stored (drafts), and the activity's card, the item's settings, an effect's changes */

@@ -400,6 +400,19 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
       .map(e => effectBlock(e, true)).filter(worthShowing)
       .map(block => { placed.add(block.effectId as string); return { lead: "", name: "", note: "", block }; });
   }
+  // Effects alike but for their changes (EditorState.groups) are one block: the first's, named for them all
+  const grouped = (blocks: BlockContext[]): BlockContext[] => blocks.flatMap(block => {
+    const group = ed.groups.find(g => g.includes(block.home as number));
+    if (!group) return [block];
+    if (group[0] !== block.home) return [];
+    const names = group.map(at => ed.homes[at]?.document.name ?? "");
+    let shared = names[0];
+    for (const name of names) while (shared && !name.startsWith(shared)) shared = shared.slice(0, -1);
+    shared = shared.trim();
+    const rest = names.map(name => name.slice(shared.length).trim() || name);
+    return [{ ...block, label: `${shared || names[0]} ×${group.length}`,
+      group: game.i18n?.format("midi-qol-editor.Group.Hint", { names: rest.join(", ") }) ?? rest.join(", ") }];
+  });
   const itemAt = homeAt("item");
   // The registered rule's item entries (an overlay's), read only, in the section the item's own would be in
   const SECTION_OF: Record<RowKind, string> = { reaction: "reactions", bonus: "bonuses", statement: "always", button: "always", trigger: "triggers", option: "triggers", step: "anyUse" };
@@ -417,7 +430,7 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
     section("reactions", { blocks: reactions, rows: rows(model.reactions.flatMap(r => r.row ? [r.row] : [])) }),
     section("triggers", { rows: rows(model.triggers) }),
     section("bonuses", { rows: rows(model.bonuses) }),
-    section("effects", { blocks: model.effects.filter(e => !placed.has(e.effectId)).map(e => effectBlock(e)).filter(worthShowing) }),
+    section("effects", { blocks: grouped(model.effects.filter(e => !placed.has(e.effectId)).map(e => effectBlock(e)).filter(worthShowing)) }),
     section("always", { rows: rows(model.always) }),
     section("anyUse", { rows: rows(model.anyUse) }),
     section("unreached", { blocks: unreached, warning: say(model.ammunition ? "UnreachedAmmunition" : model.hasMacro ? "UnreachedMacro" : "Unreached") })

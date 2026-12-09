@@ -2,7 +2,9 @@
 <nav class="midi-qol-entry-views">
     {{#each views}}<button type="button" data-action="setView" data-view="{{value}}" class="{{#if active}}active{{/if}}" aria-pressed="{{#if active}}true{{else}}false{{/if}}">{{label}}</button>{{/each}}
     <span class="midi-qol-entry-views-gap"></span>
+    {{#if unsaved}}<span class="midi-qol-view-unsaved"><i class="fa-solid fa-circle"></i> {{localize "midi-qol.EntryEditor.Unsaved.Title"}}</span>{{/if}}
     <button type="button" data-action="showRuns" class="{{#if showRuns}}active{{/if}}" data-tooltip="{{localize "midi-qol.EntryEditor.LastRunsHint"}}"><i class="fa-solid fa-clock-rotate-left"></i> {{localize "midi-qol.EntryEditor.LastRuns"}}</button>
+    <button type="button" class="midi-qol-view-save" data-action="save" {{#unless canSave}}disabled{{/unless}}><i class="fa-solid fa-floppy-disk"></i> {{saveLabel}}</button>
 </nav>
 {{#with itemOverlay}}
 <div class="midi-qol-view-overlay-bar {{#unless stands}}off{{/unless}}">
@@ -14,7 +16,18 @@
 </div>
 {{/with}}
 {{#if sentenceView}}
-<div class="midi-qol-view-body {{#if pane}}with-pane{{/if}}">
+<div class="midi-qol-view-body with-pane">
+{{#if behaviour}}
+<nav class="midi-qol-view-outline scrollable">
+    {{#each behaviour.sections}}
+    <div class="midi-qol-view-outline-section">
+        <a class="midi-qol-view-outline-label" data-action="outlineGo" data-section="{{id}}">{{label}}</a>
+        {{#each blocks}}<a data-action="outlineGo" data-home="{{home}}" class="{{#if removed}}midi-qol-view-removed{{/if}}"><span>{{label}}</span>{{#if rows.length}}<span class="midi-qol-view-outline-count">{{rows.length}}</span>{{/if}}</a>{{/each}}
+        {{#if rows.length}}<a data-action="outlineGo" data-section="{{id}}"><span>{{localize "midi-qol.ItemView.Rules.Label"}}</span><span class="midi-qol-view-outline-count">{{rows.length}}</span></a>{{/if}}
+    </div>
+    {{/each}}
+</nav>
+{{/if}}
 <section class="midi-qol-entry-sentences scrollable">
     {{#with overlay}}
     <div class="midi-qol-entry-overlay">
@@ -57,7 +70,6 @@
         {{#each ruleSentences}}{{> "modules/midi-qol-editor/templates/ruleSentence.hbs"}}{{/each}}
         {{#each choices}}<div class="midi-qol-entry-line midi-qol-entry-choice-line"><span class="midi-qol-view-lab">{{localize "midi-qol.ItemView.FirstChoose"}}</span> <span>{{this}}</span></div>{{/each}}
         {{> "modules/midi-qol-editor/templates/settings.hbs"}}
-        {{> "modules/midi-qol-editor/templates/automationNotes.hbs"}}
     </div>
     {{/with}}
     {{#each behaviour.changed}}<div class="midi-qol-entry-line midi-qol-view-changed">{{text}}</div>{{/each}}
@@ -134,6 +146,11 @@
     {{#if pane.home}}{{> "modules/midi-qol-editor/templates/homePane.hbs"}}{{/if}}
     {{#if pane.entry}}<div class="midi-qol-entry-inline">{{> "modules/midi-qol-editor/templates/entryPane.hbs"}}</div>{{/if}}
 </aside>
+{{else}}
+<aside class="midi-qol-view-pane midi-qol-view-pane-idle scrollable">
+    <p class="hint">{{localize "midi-qol.EntryEditor.Idle"}}</p>
+    {{#with behaviour.header}}{{> "modules/midi-qol-editor/templates/automationNotes.hbs"}}{{/with}}
+</aside>
 {{/if}}
 </div>
 {{else}}
@@ -186,7 +203,4 @@
     </section>
 </div>
 {{/if}}
-<footer class="form-footer">
-    <button type="button" data-action="save" {{#unless canSave}}disabled{{/unless}}><i class="fa-solid fa-floppy-disk"></i> {{saveLabel}}</button>
-</footer>
 </div>

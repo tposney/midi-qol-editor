@@ -11,7 +11,7 @@ import { optionList } from "./midi.js";
 import { addKindDefs, effectPresetDefs } from "./cardServices.js";
 import { effectAction, mainBranch, type NewEffect, onUseString, NEW_KINDS, newActivityData, type NewKind, BRANCH_EVENT, branchEntryId, isBranchEntry, partFormula, type ActivityBranch } from "./activityCard.js";
 import { entryRoot, type EntryDocument, type View, VIEWS, type OverlayShow, OVERLAY_SHOWS, effectSummary, canEditEntries, isActivity, entriesOfDocument, entryHomeOf, EditorState } from "./entryEditorState.js";
-import { load, homeOf, relabelActivities, dirty, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave } from "./entryEditorHomes.js";
+import { load, homeOf, relabelActivities, dirty, syncGroups, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave } from "./entryEditorHomes.js";
 import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overlayEditable, overlayContext } from "./entryEditorOverlay.js";
 import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown, onUseShown } from "./entryEditorView.js";
 import { effectEditorContext, readChanges, settingsContext, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, addAreaRule, convertFirstForm, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
@@ -20,6 +20,7 @@ import { CHANGE_OFFERS } from "./useChangeOffers.js";
 import { readSections, saveSections, sectionContext, sectionProblems, sectionView, SECTION_PART, SECTION_TEMPLATE } from "./entryEditorSections.js";
 import { isOwnSheet, setRulesOpener } from "./midi.js";
 import { configSchema, mountEntries } from "./midi.js";
+import { arrangeInspector } from "./inspector.js";
 
 /**
  * A sentence chip's part as the pane form's input: the rule's trigger, who, condition or choice, or an action's type
@@ -104,7 +105,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     // A sheet registered for items (the user's choice of sheet, per item or by default)
     sheetConfig: true, ownershipConfig: false, canImport: false,
     window: { title: "midi-qol.EntryEditor.Title", resizable: true, contentClasses: ["standard-form"] },
-    position: { width: 1040, height: 800 },
+    position: { width: 1240, height: 820 },
     form: { submitOnChange: true, closeOnSubmit: false, handler: EntryEditor.#onChange },
     actions: {
       select: EntryEditor.#onSelect,
@@ -123,6 +124,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       overlayRemoveChange: EntryEditor.#onOverlayRemoveChange,
       overlayShow: EntryEditor.#onOverlayShow,
       setView: EntryEditor.#onSetView,
+      outlineGo: EntryEditor.#onOutlineGo,
+      splitGroup: EntryEditor.#onSplitGroup,
       focusPart: EntryEditor.#onFocusPart,
       editEntry: EntryEditor.#onEditEntry,
       setTrigger: EntryEditor.#onSetTrigger,
@@ -161,7 +164,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   };
 
   static PARTS = {
-    editor: { template: "modules/midi-qol-editor/templates/entryEditor.hbs", scrollable: [".midi-qol-entry-sentences", ".midi-qol-entry-list", ".midi-qol-entry-form", ".midi-qol-view-pane"] }
+    editor: { template: "modules/midi-qol-editor/templates/entryEditor.hbs", scrollable: [".midi-qol-entry-sentences", ".midi-qol-entry-list", ".midi-qol-entry-form", ".midi-qol-view-pane", ".midi-qol-view-outline"] }
   };
 
   get title() {
@@ -190,6 +193,24 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (overlayWorking(this.ed)) return overlayEditable(this.ed);
     if (this.ed.overlay && this.ed.overlay.show !== "overlay") return false;
     return super.isEditable;
+  }
+
+  /** The outline: the section or block shown in the reading column (nothing is redrawn) */
+  static #onOutlineGo(this: EntryEditor, _event: Event, target: HTMLElement) {
+    const column = this.element.querySelector<HTMLElement>(".midi-qol-entry-sentences");
+    const shown = target.dataset.home !== undefined ? column?.querySelector<HTMLElement>(`.midi-qol-view-block[data-home="${CSS.escape(target.dataset.home)}"]`)
+      : column?.querySelector<HTMLElement>(`.midi-qol-view-${CSS.escape(target.dataset.section ?? "")}`);
+    if (!shown) return;
+    shown.scrollIntoView({ block: "start", behavior: "smooth" });
+    column?.querySelectorAll(".midi-qol-view-opened").forEach(el => el.classList.remove("midi-qol-view-opened"));
+    shown.classList.add("midi-qol-view-opened");
+  }
+
+  /** A group of like effects shown one by one again (each then edited on its own) */
+  static #onSplitGroup(this: EntryEditor, _event: Event, target: HTMLElement) {
+    const at = Number(target.dataset.home);
+    this.ed.groups = this.ed.groups.filter(group => !group.includes(at));
+    this.render();
   }
 
   static #onOverlayShow(this: EntryEditor, _event: Event, target: HTMLElement) {
@@ -236,6 +257,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     return super.render(options, _options);
   }
 
+  /** The inspector's steps the reader opened or closed */
+  #steps = new Set<string>();
+
   /** The document the editor was opened on (an item, an activity, an effect) */
   #opened: EntryDocument | undefined;
 
@@ -264,6 +288,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
 
   async _prepareContext(options) {
     await resolveOverlay(this.ed);
+    syncGroups(this.ed);
     const context = await super._prepareContext(options);
     const draft = this.ed.drafts[this.ed.selected];
     const entry = draft?.entry;
@@ -297,6 +322,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       hasEntry: !!entry,
       jsonView: this.ed.jsonView,
       sentenceView: this.ed.view === "sentence",
+      unsaved: dirty(this.ed),
       pane: this.ed.view === "sentence" && (this.ed.pane || (this.ed.expanded && !!entry)) ? { label: home.label, home: this.ed.pane, entry: this.ed.expanded && !!entry, at: this.ed.at, index: this.ed.selected,
         first: this.ed.selected === 0, last: this.ed.selected >= home.drafts.length - 1 } : undefined,
       overlay: this.ed.view === "sentence" ? await overlayContext(this.ed) : undefined,
@@ -694,6 +720,21 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         actor, conditionParent: actor ?? item ?? null,
         focus: name ? paneFocus(name) : undefined
       });
+      // The side pane's form in the order its sentence reads (a branch's, in the activity card, stays as it is)
+      const side = pane.closest<HTMLElement>(".midi-qol-view-pane");
+      if (side) {
+        const home = this.ed.homes[this.ed.at];
+        const focused = name ? paneFocus(name) : undefined;
+        // A chip's part is shown: its step opened
+        const field = focused?.field ?? "";
+        const stepOfFocus = !focused ? undefined : focused.type !== undefined || focused.at?.includes(".do") ? "do"
+          : /^(on|distance)/.test(field) ? "when" : field === "if" ? "if" : /^(choose|offer)/.test(field) ? "ask" : field.startsWith("who") ? "who" : "more";
+        if (stepOfFocus) { this.#steps.delete(`-${stepOfFocus}`); this.#steps.add(`+${stepOfFocus}`); }
+        // Moving its fields takes the focus midi's form gave one: given back
+        const active = document.activeElement instanceof HTMLElement && pane.contains(document.activeElement) ? document.activeElement : null;
+        arrangeInspector(pane, paneWords(this.ed, draft, home), this.#steps, side.querySelector<HTMLElement>(".midi-qol-pane-words"));
+        if (active?.isConnected) { active.scrollIntoView({ block: "center" }); active.focus(); }
+      }
       if (name && paneFocus(name)) return;
     }
     if (!name) return;

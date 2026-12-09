@@ -51,7 +51,15 @@ function lists({ parent }: { parent?: Actor | Item | null } = {}): Record<string
   };
 }
 
-/** The choice phrases' lists, from the item being edited */
+/** The editor's own condition phrases (midi's entryWording service): what an author otherwise writes as code */
+const conditions = () => [{
+  id: "midi-qol-editor.itemUsed", group: "use", label: game.i18n?.localize("midi-qol-editor.Condition.ItemUsed") ?? "",
+  pattern: "use.item?.system.identifier === '{identifier}'", also: ["use.item.system.identifier === '{identifier}'"],
+  slots: [{ name: "identifier", type: "text" as const }]
+}];
+
+/** The choice phrases' lists, from the item being edited; the editor's condition phrases */
 export function registerRuleChoices() {
   register("entryOptions", "midi-qol-editor.ruleChoices", { lists }, { label: "Midi QOL Editor: the choices an item's rules make" });
+  register("entryWording", "midi-qol-editor.conditions", { conditions }, { label: "Midi QOL Editor: condition phrases" });
 }

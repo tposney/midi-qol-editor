@@ -1,4 +1,9 @@
 {
+  "midi-qol-editor.Condition.ItemUsed": "the item used {is|is not} {identifier}",
+  "midi-qol-editor.Group.Hint": "The same rules on each, edited as one: {names}",
+  "midi-qol-editor.Group.Split": "Show separately",
+  "midi-qol-editor.Step.do": "Do",
+  "midi-qol.EntryEditor.Idle": "Select a rule, an activity or an effect to edit it here.",
   "midi-qol-editor.Sheet": "Midi QOL item view",
   "midi-qol.EntryEditor.Warning.EffectOnly": "{id} happens only on an effect: on an item or activity it never runs",
   "midi-qol.EntryEditor.MoveUp": "Move up",

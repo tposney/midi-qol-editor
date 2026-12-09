@@ -167,7 +167,41 @@
 /* The item view's side pane: the selected row's fields, or a home's own parts, beside the view */
 .midi-qol-entry-editor .midi-qol-view-body { display: flex; gap: 8px; flex: 1; min-height: 0; }
 .midi-qol-entry-editor .midi-qol-view-body > .midi-qol-entry-sentences { flex: 1 1 0; min-width: 0; min-height: 0; }
-.midi-qol-entry-editor .midi-qol-view-pane { flex: 0 0 42%; min-width: 300px; min-height: 0; overflow-y: auto; border-left: 1px solid var(--color-border-light-2, #999); padding-left: 8px; }
+/* Three zones: the outline, the reading column (its width never changes), the inspector (always there) */
+.midi-qol-entry-editor .midi-qol-view-pane { flex: 0 0 380px; min-width: 0; min-height: 0; overflow-y: auto; border-left: 1px solid var(--color-border-light-2, #999); padding-left: 8px; }
+.midi-qol-entry-editor .midi-qol-view-outline { flex: 0 0 170px; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--color-border-light-2, #999); padding-right: 6px; font-size: var(--font-size-12); }
+.midi-qol-entry-editor .midi-qol-view-outline-section { display: flex; flex-direction: column; gap: 1px; }
+.midi-qol-entry-editor .midi-qol-view-outline a { display: flex; justify-content: space-between; gap: 6px; padding: 1px 4px; border-radius: 3px; cursor: pointer; }
+.midi-qol-entry-editor .midi-qol-view-outline a > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.midi-qol-entry-editor .midi-qol-view-outline a:hover { background: var(--color-shadow-highlight, rgba(255, 100, 0, 0.2)); }
+.midi-qol-entry-editor .midi-qol-view-outline-label { font-size: var(--font-size-11); text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.75; }
+.midi-qol-entry-editor .midi-qol-view-outline-count { opacity: 0.6; flex: none; }
+.midi-qol-entry-editor .midi-qol-view-unsaved { align-self: center; font-size: var(--font-size-12); color: var(--color-level-warning, #b67500); }
+.midi-qol-entry-editor .midi-qol-view-unsaved i { font-size: 0.6em; vertical-align: middle; }
+.midi-qol-entry-editor .midi-qol-view-opened { outline: 2px solid var(--color-warm-2, #c9593f); outline-offset: 2px; }
+/* The inspector's steps: a rule's form in the order its sentence reads */
+.midi-qol-entry-editor .midi-qol-insp-step { border: 1px solid var(--color-border-light-2, #999); border-radius: 4px; margin-bottom: 6px; }
+.midi-qol-entry-editor .midi-qol-insp-step > summary { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; cursor: pointer; }
+.midi-qol-entry-editor .midi-qol-insp-step > summary strong { flex: none; }
+.midi-qol-entry-editor .midi-qol-insp-step > summary span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.75; font-size: var(--font-size-12); }
+.midi-qol-entry-editor .midi-qol-insp-step[open] > summary { border-bottom: 1px solid var(--color-border-light-2, #999); }
+.midi-qol-entry-editor .midi-qol-insp-body { padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
+.midi-qol-entry-editor .midi-qol-insp-body > fieldset { margin: 0; }
+.midi-qol-entry-editor .midi-qol-insp-flat { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.midi-qol-entry-editor .midi-qol-insp-flat > legend { display: none; }
+.midi-qol-entry-editor .midi-qol-insp-if .form-group > label, .midi-qol-entry-editor .midi-qol-insp-when .midi-qol-pane-words > span { display: none; }
+.midi-qol-entry-editor .midi-qol-insp-if textarea { flex: 1 1 200px; min-width: 0; min-height: 4.5em; }
+.midi-qol-entry-editor .midi-qol-insp-options { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+.midi-qol-entry-editor .midi-qol-insp-option { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 4px; }
+.midi-qol-entry-editor .midi-qol-insp-option button, .midi-qol-entry-editor .midi-qol-insp-option-add { width: auto; flex: none; align-self: flex-start; }
+.midi-qol-entry-editor .midi-qol-view-group { display: flex; gap: 8px; align-items: baseline; }
+.midi-qol-entry-editor .midi-qol-view-group button { flex: 0 0 auto; width: auto; }
+/* A group's block stands for several effects: removing one, or editing one's changes, is done with them shown separately */
+.midi-qol-entry-editor .midi-qol-view-block:has(> .midi-qol-view-group) > .midi-qol-view-head [data-action="removeHome"],
+.midi-qol-entry-editor .midi-qol-view-block:has(> .midi-qol-view-group) [data-action="editEffect"] { display: none; }
+/* A section's add button sits on its heading's line */
+.midi-qol-entry-editor .midi-qol-view-section-label { display: flex; align-items: center; gap: 6px; }
+.midi-qol-entry-editor .midi-qol-view-section-label .midi-qol-view-section-add { flex: 0 0 auto; width: auto; }
 .midi-qol-entry-editor .midi-qol-view-pane-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .midi-qol-entry-editor .midi-qol-view-pane-head button { flex: 0 0 auto; width: auto; }
 .midi-qol-entry-editor .midi-qol-entry-sentence.selected { outline: 2px solid var(--color-warm-2, #c9593f); border-radius: 4px; }

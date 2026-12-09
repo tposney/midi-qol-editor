@@ -114,6 +114,8 @@ export const LIMITS = ["", "turn", "round", "use", "effect", "day", "total"];
 export class EditorState {
   /** The item's documents that can hold entries (or the one document, for an effect on an actor) */
   homes: Home[] = [];
+  /** Effects with the same rules, shown and edited as one: each list its homes, the first the one shown */
+  groups: number[][] = [];
   /** The home being edited */
   at = 0;
   root: Item.Implementation | undefined;
