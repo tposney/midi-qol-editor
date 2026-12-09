@@ -1,9 +1,9 @@
-import { i18n } from "./midi.js";
+import { i18n, mountConditionRows } from "./midi.js";
 
 /*
  * The inspector: a rule's form (midi's, drawn by mountEntries) arranged in the order its sentence reads. midi's fields
- * and controls are moved, never remade, into steps: when, condition, ask, do, who, more. A closed step says what it
- * holds; a step with nothing set starts closed.
+ * and controls are moved, never remade, into steps: when, condition, ask, do (one per action), who, more. A closed step
+ * says what it holds; a step with nothing set starts closed. The condition is edited as midi's builder rows.
  */
 
 export type Step = "when" | "if" | "ask" | "do" | "who" | "more";
@@ -99,16 +99,70 @@ function optionsTable(body: HTMLElement): void {
   if (label) label.textContent = (label.textContent ?? "").replace(/\s*\(.*$/, "");
 }
 
+/** Each condition (the rule's, an action's) as midi's builder rows, written into midi's own field (its builder and code buttons kept beside it) */
+function conditionRows(body: HTMLElement, parent: Actor | Item | null, focused: boolean): void {
+  for (const input of Array.from(body.querySelectorAll<HTMLTextAreaElement>('textarea[data-entries-field="if"]'))) conditionRowsOf(input, parent, focused);
+}
+
+function conditionRowsOf(input: HTMLTextAreaElement, parent: Actor | Item | null, focused: boolean): void {
+  const group = input.closest<HTMLElement>(".form-group");
+  if (!group) return;
+  const rows = document.createElement("div");
+  void mountConditionRows(rows, { value: input.value, label: i18n("midi-qol.EntryEditor.Field.if"), parent, onChange: value => {
+    input.value = value;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  } }).then(() => { if (focused && rows.isConnected) rows.querySelector<HTMLElement>("select, input, button")?.focus(); });
+  input.hidden = true;
+  group.classList.add("midi-qol-insp-condition");
+  (input.closest(".form-fields") ?? group).prepend(rows);
+}
+
+/** A step: its title, what it holds in words, opened as the reader left it (else `initially`) */
+function stepOf(key: string, title: string, said: string, open: Set<string>, initially: boolean): { details: HTMLDetailsElement, body: HTMLElement } {
+  const details = document.createElement("details");
+  details.className = `midi-qol-insp-step midi-qol-insp-${key.split(".")[0]}`;
+  details.open = open.has(`+${key}`) || (!open.has(`-${key}`) && initially);
+  const head = document.createElement("summary");
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  const words = document.createElement("span");
+  words.textContent = said;
+  head.append(strong, words);
+  const body = document.createElement("div");
+  body.className = "midi-qol-insp-body";
+  details.append(head, body);
+  details.addEventListener("toggle", () => {
+    open.delete(`+${key}`); open.delete(`-${key}`);
+    open.add(`${details.open ? "+" : "-"}${key}`);
+  });
+  return { details, body };
+}
+
+/** Each action its own Do step (the first open), in midi's list of actions, whose add row stays last and open */
+function actionSteps(list: HTMLElement, said: readonly string[], open: Set<string>, parent: Actor | Item | null): void {
+  const actions = Array.from(list.querySelectorAll<HTMLElement>(":scope > .midi-qol-entries-action"));
+  const title = i18n(TITLE.do);
+  actions.forEach((action, j) => {
+    const { details, body } = stepOf(`do.${j}`, actions.length > 1 ? `${title} ${j + 1}` : title, said[j] ?? "", open, j === 0);
+    action.before(details);
+    body.append(action);
+    conditionRows(body, parent, false);
+  });
+}
+
 /**
  * Arrange a mounted rule form into steps
  * @param pane where mountEntries drew the rule
- * @param words the rule's when and condition in words (its sentence's)
+ * @param words the rule's when, condition and each action in words (its sentence's)
  * @param open the steps the reader opened or closed (kept between draws): "+step" / "-step"
  * @param lead what goes first in the when step (the trigger's own controls)
+ * @param parent the document a condition's lists are drawn from (its item or actor)
  */
-export function arrangeInspector(pane: HTMLElement, words: { when: string, if: string }, open: Set<string>, lead?: HTMLElement | null): void {
+export function arrangeInspector(pane: HTMLElement, words: { when: string, if: string, do: readonly string[] }, open: Set<string>, lead?: HTMLElement | null, parent: Actor | Item | null = null): void {
   const card = pane.querySelector<HTMLElement>(".midi-qol-entries-entry");
   if (!card || card.querySelector(":scope > .midi-qol-insp-step")) return;
+  // The focus midi's form gave the condition (moving the fields drops it): its rows' first control
+  const conditionFocused = document.activeElement instanceof HTMLElement && card.contains(document.activeElement) && document.activeElement.dataset.entriesField === "if";
   const parts = new Map<Step, HTMLElement[]>(ORDER.map(step => [step, []]));
   for (const child of Array.from(card.children) as HTMLElement[]) {
     if (child.tagName === "LEGEND") continue;
@@ -116,11 +170,10 @@ export function arrangeInspector(pane: HTMLElement, words: { when: string, if: s
     const step: Step = child.classList.contains("midi-qol-entries-actions") ? "do" : STEP_OF[(first?.dataset.entriesField ?? "").split(".")[0]] ?? "more";
     parts.get(step)!.push(child);
   }
-  const actions = card.querySelectorAll(":scope > .midi-qol-entries-actions > .midi-qol-entries-action, :scope > .midi-qol-entries-actions > .midi-qol-entries-sentence").length;
   const summary: Record<Step, string> = {
     when: words.when, if: valueOf(card, "if") ? words.if : "",
     ask: valueOf(card, "choose.kind") ? [valueOf(card, "choose.label"), valueOf(card, "choose.kind")].filter(Boolean).join(" · ") : valueOf(card, "offer"),
-    do: actions ? String(actions) : "", who: valueOf(card, "who.is"),
+    do: "", who: valueOf(card, "who.is"),
     more: valueOf(card, "label")
   };
   // Open: what the reader chose; else the sentence's own parts when they hold something
@@ -128,26 +181,18 @@ export function arrangeInspector(pane: HTMLElement, words: { when: string, if: s
   for (const step of ORDER) {
     const children = parts.get(step)!;
     if (!children.length) continue;
-    const details = document.createElement("details");
-    details.className = `midi-qol-insp-step midi-qol-insp-${step}`;
-    details.open = open.has(`+${step}`) || (!open.has(`-${step}`) && startsOpen[step]);
-    const head = document.createElement("summary");
-    const title = document.createElement("strong");
-    title.textContent = i18n(TITLE[step]);
-    const said = document.createElement("span");
-    said.textContent = summary[step];
-    head.append(title, said);
-    const body = document.createElement("div");
-    body.className = "midi-qol-insp-body";
+    // The actions are steps of their own
+    if (step === "do") {
+      card.append(...children);
+      for (const list of children) if (list.classList.contains("midi-qol-entries-actions")) actionSteps(list, words.do, open, parent);
+      continue;
+    }
+    const { details, body } = stepOf(step, i18n(TITLE[step]), summary[step], open, startsOpen[step]);
     if (step === "when" && lead) body.append(lead);
     body.append(...children);
-    if (step !== "do" && step !== "when" && step !== "if") foldEmpty(body);
+    if (step !== "when" && step !== "if") foldEmpty(body);
+    if (step === "if") conditionRows(body, parent, conditionFocused);
     if (step === "ask") optionsTable(body);
-    details.append(head, body);
-    details.addEventListener("toggle", () => {
-      open.delete(`+${step}`); open.delete(`-${step}`);
-      open.add(`${details.open ? "+" : "-"}${step}`);
-    });
     card.append(details);
   }
 }

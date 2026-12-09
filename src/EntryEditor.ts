@@ -732,7 +732,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         if (stepOfFocus) { this.#steps.delete(`-${stepOfFocus}`); this.#steps.add(`+${stepOfFocus}`); }
         // Moving its fields takes the focus midi's form gave one: given back
         const active = document.activeElement instanceof HTMLElement && pane.contains(document.activeElement) ? document.activeElement : null;
-        arrangeInspector(pane, paneWords(this.ed, draft, home), this.#steps, side.querySelector<HTMLElement>(".midi-qol-pane-words"));
+        arrangeInspector(pane, paneWords(this.ed, draft, home), this.#steps, side.querySelector<HTMLElement>(".midi-qol-pane-words"), editedItem(this.ed) ?? null);
         if (active?.isConnected) { active.scrollIntoView({ block: "center" }); active.focus(); }
       }
       if (name && paneFocus(name)) return;

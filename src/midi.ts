@@ -50,6 +50,7 @@ export const {
   itemOfEffect,
   matchesRole,
   mergeOverlay,
+  mountConditionRows,
   mountEntries,
   onUseConversion,
   onUseMacroOptions,

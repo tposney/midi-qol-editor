@@ -189,6 +189,12 @@
 .midi-qol-entry-editor .midi-qol-insp-body > fieldset { margin: 0; }
 .midi-qol-entry-editor .midi-qol-insp-flat { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .midi-qol-entry-editor .midi-qol-insp-flat > legend { display: none; }
+/* The condition as builder rows; midi's field kept for its builder and code buttons */
+.midi-qol-entry-editor .midi-qol-insp-condition { flex-direction: column; align-items: stretch; }
+.midi-qol-entry-editor .midi-qol-insp-condition .form-fields { flex-wrap: wrap; justify-content: flex-end; }
+.midi-qol-entry-editor .midi-qol-insp-condition .midi-qol-condition-rows { flex: 1 1 100%; min-width: 0; }
+/* An action in its Do step: the step frames it */
+.midi-qol-entry-editor .midi-qol-insp-do > .midi-qol-insp-body > .midi-qol-entries-action { border: none; margin: 0; padding: 0; }
 .midi-qol-entry-editor .midi-qol-insp-if .form-group > label, .midi-qol-entry-editor .midi-qol-insp-when .midi-qol-pane-words > span { display: none; }
 .midi-qol-entry-editor .midi-qol-insp-if textarea { flex: 1 1 200px; min-width: 0; min-height: 4.5em; }
 .midi-qol-entry-editor .midi-qol-insp-options { display: flex; flex-direction: column; gap: 3px; width: 100%; }

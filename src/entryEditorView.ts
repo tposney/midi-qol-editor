@@ -64,7 +64,18 @@ export function paneWords(ed: EditorState, draft: Draft, home: Home) {
   const activities = [...((editedItem(ed)?.system as { activities?: Iterable<{ id: string, name?: string }> } | undefined)?.activities ?? [])];
   const parts = entrySentence(entryForSave(draft), { home: subject(ed, home), activities, effects: effectNames(ed) }).lines.flatMap(line => line.parts);
   const said = (focus: string) => parts.filter(part => (part as { focus?: string }).focus === focus).map(part => part.text).join(" ").trim();
-  return { when: said("on") || i18n("midi-qol.ItemView.Pane.NoTrigger"), if: said("if") || i18n("midi-qol.ItemView.Pane.NoCondition") };
+  // Each action's words (its parts, and its branches' under it), by its place in the rule's list
+  const actionOf = (part: { focus?: string }) => /^act\.(\d+)[._]/.exec(part.focus ?? "")?.[1];
+  const actions: string[] = [];
+  parts.forEach((part, k) => {
+    const at = actionOf(part as { focus?: string });
+    if (at === undefined) return;
+    // The unmarked words between two of its parts ("if") are its own
+    const last = parts.findLastIndex((p, m) => m < k && actionOf(p as { focus?: string }) !== undefined);
+    const between = last >= 0 && actionOf(parts[last] as { focus?: string }) === at ? parts.slice(last + 1, k).map(p => p.text) : [];
+    actions[Number(at)] = [actions[Number(at)] ?? "", ...between, part.text].join(" ").trim();
+  });
+  return { when: said("on") || i18n("midi-qol.ItemView.Pane.NoTrigger"), if: said("if") || i18n("midi-qol.ItemView.Pane.NoCondition"), do: actions };
 }
 
 /** Every home's entries as sentences, each part naming its home, its entry and the form field that edits it */
