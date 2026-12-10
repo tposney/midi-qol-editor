@@ -41,7 +41,7 @@ async function drawTab(item: Item.Implementation, tab: HTMLElement, sheet: Param
 
 export function registerItemAutomationSection() {
   setRulesTabView(drawTab);
-  registerConfigPart("midi-qol-editor.automation", { order: CONFIG_PARTS.rules,
+  registerConfigPart("midi-qol-editor.automation", { order: CONFIG_PARTS.rules, rulesView: true,
     applies: doc => doc instanceof Item && !!summaryOf(doc as Item.Implementation),
     build: doc => automationPart(doc as Item.Implementation) });
 }
