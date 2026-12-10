@@ -14,7 +14,7 @@
         {{#each enchanted}}<div class="midi-qol-item-automation-line"><i class="fa-solid fa-layer-group"></i> {{text}}</div>{{/each}}
         {{#each lines}}<div class="midi-qol-item-automation-line">{{lab}} {{text}}</div>{{/each}}
         {{#with effectSummary}}<div class="midi-qol-item-automation-line">{{#if statuses}}{{localize "midi-qol.EntryEditor.Effect.Statuses"}} {{statuses}} {{/if}}{{#each changes}}<code>{{this}}</code> {{/each}}{{#if duration}}<span class="hint">{{localize "midi-qol.EntryEditor.Effect.Lasts"}} {{duration}}</span>{{/if}}</div>{{/with}}
-        {{#each automations}}<div class="midi-qol-item-automation-line"><i class="fa-solid fa-code"></i> {{title}}: {{#each when}}{{this}}{{#unless @last}}; {{/unless}}{{/each}}</div>{{/each}}
+        {{#each automations}}<div class="midi-qol-item-automation-line">{{#if installed}}<i class="fa-solid fa-box-archive"></i> {{title}}{{#if version}} <span class="hint">({{version}})</span>{{/if}}{{#if notes}}<div class="hint">{{notes}}</div>{{/if}}{{else}}<i class="fa-solid fa-code"></i> {{title}}: {{#each when}}{{this}}{{#unless @last}}; {{/unless}}{{/each}}{{/if}}</div>{{/each}}
         {{#with card}}
         {{#each stepsBefore}}{{> midiRow}}{{/each}}
         {{#if region}}<div class="midi-qol-item-automation-line">{{region.text}}<ul>{{#each region.rules}}<li>{{this}}</li>{{/each}}</ul></div>{{/if}}
@@ -29,7 +29,7 @@
     {{#with view}}
     {{#each settings}}<div class="midi-qol-item-automation-line">{{localize label}}: <strong>{{shown}}</strong></div>{{/each}}
     {{#each choices}}<div class="midi-qol-item-automation-line">{{localize "midi-qol.ItemView.FirstChoose"}} {{this}}</div>{{/each}}
-    {{#each automations}}<div class="midi-qol-item-automation-line"><i class="fa-solid fa-code"></i> {{title}}: {{#each when}}{{this}}{{#unless @last}}; {{/unless}}{{/each}}</div>{{/each}}
+    {{#each automations}}<div class="midi-qol-item-automation-line">{{#if installed}}<i class="fa-solid fa-box-archive"></i> {{title}}{{#if version}} <span class="hint">({{version}})</span>{{/if}}{{#if notes}}<div class="hint">{{notes}}</div>{{/if}}{{else}}<i class="fa-solid fa-code"></i> {{title}}: {{#each when}}{{this}}{{#unless @last}}; {{/unless}}{{/each}}{{/if}}</div>{{/each}}
     {{#each sections}}
     <div class="midi-qol-item-automation-home" data-section="{{id}}">
         <div class="midi-qol-item-automation-label">{{label}}</div>
@@ -45,7 +45,7 @@
         {{#unless single}}<div class="midi-qol-item-automation-label">{{label}}</div>{{/unless}}
         {{#with effectSummary}}<div class="midi-qol-item-automation-line">{{#if statuses}}{{localize "midi-qol.EntryEditor.Effect.Statuses"}} {{statuses}} {{/if}}{{#each changes}}<code>{{this}}</code> {{/each}}{{#if duration}}<span class="hint">{{localize "midi-qol.EntryEditor.Effect.Lasts"}} {{duration}}</span>{{/if}}</div>{{/with}}
         {{#each settings}}<div class="midi-qol-item-automation-line">{{localize label}}: <strong>{{shown}}</strong></div>{{/each}}
-        {{#each automations}}<div class="midi-qol-item-automation-line"><i class="fa-solid fa-code"></i> {{title}}: {{#each when}}{{this}}{{#unless @last}}; {{/unless}}{{/each}}</div>{{/each}}
+        {{#each automations}}<div class="midi-qol-item-automation-line">{{#if installed}}<i class="fa-solid fa-box-archive"></i> {{title}}{{#if version}} <span class="hint">({{version}})</span>{{/if}}{{#if notes}}<div class="hint">{{notes}}</div>{{/if}}{{else}}<i class="fa-solid fa-code"></i> {{title}}: {{#each when}}{{this}}{{#unless @last}}; {{/unless}}{{/each}}{{/if}}</div>{{/each}}
         {{#with card}}
         {{#if region}}<div class="midi-qol-item-automation-line">{{region.text}}<ul>{{#each region.rules}}<li>{{this}}</li>{{/each}}</ul></div>{{/if}}
         {{#each branches}}{{#if added}}<div class="midi-qol-item-automation-line"><strong>{{label}}</strong> {{#each added.lines}}{{#each parts}}{{text}} {{/each}}{{/each}}</div>{{/if}}{{/each}}

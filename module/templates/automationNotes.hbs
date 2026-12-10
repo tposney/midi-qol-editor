@@ -1,4 +1,7 @@
 {{#each automations}}
+{{#if installed}}
+<div class="midi-qol-entry-provenance"><i class="fa-solid fa-box-archive"></i> {{title}}{{#if version}} <span class="hint">({{version}})</span>{{/if}}{{#if notes}}<div class="hint">{{notes}}</div>{{/if}}</div>
+{{else}}
 <details class="midi-qol-entry-automation">
     <summary><i class="fa-solid fa-code"></i> <strong>{{title}}</strong>{{#if version}} <span class="hint">({{version}})</span>{{/if}}</summary>
     <div class="midi-qol-entry-automation-body">
@@ -10,4 +13,5 @@
         {{#if code}}<details class="midi-qol-entry-automation-code"><summary>{{localize "midi-qol.EntryEditor.Automation.Code"}}</summary><pre>{{code}}</pre></details>{{/if}}
     </div>
 </details>
+{{/if}}
 {{/each}}

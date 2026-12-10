@@ -538,7 +538,7 @@ export function automations(ed: EditorState, h: Home) {
   const hasCards = ed.homes.some(home => home.card);
   return automationNotes(h.document)
     .filter(note => !(note.atUse && (h.card || (h.kind === "item" && hasCards))))
-    .map(note => ({ ...note, title: note.own ? i18n("midi-qol.EntryEditor.Automation.OwnMacroTitle") : game.i18n?.format("midi-qol.EntryEditor.Automation.Title", { source: note.source, name: note.name }) ?? note.source }));
+    .map(note => ({ ...note, title: note.installed ? note.name : note.own ? i18n("midi-qol.EntryEditor.Automation.OwnMacroTitle") : game.i18n?.format("midi-qol.EntryEditor.Automation.Title", { source: note.source, name: note.name }) ?? note.source }));
 }
 
 /** The macros run during this activity's use: the item's and the activity's own, as steps of its card */
