@@ -304,5 +304,10 @@
   "midi-qol.RollBonusOffer.rolls.save": "Sauvegarde",
   "midi-qol.RollBonusOffer.rolls.skill": "Compétence",
   "midi-qol.RollBonusOffer.when.after": "Après le résultat",
-  "midi-qol.RollBonusOffer.when.before": "Avant le résultat"
+  "midi-qol.RollBonusOffer.when.before": "Avant le résultat",
+  "midi-qol-editor.EditMacro": "Modifier la macro",
+  "midi-qol-editor.NoMacroEditor": "L'éditeur de macros de Dynamic Active Effects est nécessaire pour modifier cette macro.",
+  "midi-qol-editor.ActiveEffect": "Effet actif",
+  "midi-qol-editor.NoItemEffects": "aucun pour l'instant",
+  "midi-qol-editor.NewEffectGroup": "Nouvel effet : {group}"
 }

@@ -147,6 +147,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       addOnUse: EntryEditor.#onAddOnUse,
       addTrigger: EntryEditor.#onAddTrigger,
       removeOnUse: EntryEditor.#onRemoveOnUse,
+      editMacro: EntryEditor.#onEditMacro,
       convertAreaRules: EntryEditor.#onConvertAreaRules,
       confirmEffect: EntryEditor.#onConfirmEffect,
       removeEffect: EntryEditor.#onRemoveEffect,
@@ -248,6 +249,12 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     void sheet.render({ force: true, position: { left, top } });
   }
 
+  /** Whether it holds edits not yet saved */
+  get unsaved(): boolean { return dirty(this.ed); }
+
+  /** When it last began a save of its own (the Midi rules tab keeps the view through the item updates that follow) */
+  savedAt = 0;
+
   /** The inspector's steps the reader opened or closed */
   #steps = new Set<string>();
 
@@ -340,7 +347,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
    * Everything midi automates on the item, read-only (the item sheet's Automation section): its settings, entries,
    * macros and what was added to activities. An activity with nothing of midi's is left to dnd5e's own list.
    */
-  summary(all = false) {
+  summary() {
     const homes = sentences(this.ed);
     const sheetHomes = homes.map(home => {
       const card = home.card && (home.card.branches.some(b => b.added) || home.card.macros.length || home.card.region) ? home.card : undefined;
@@ -350,7 +357,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     });
     // Effects' summaries go with the rest of midi's automation, never alone (a plain item with effects shows nothing)
     const content = (home: typeof sheetHomes[number]) => home.sentences.length || home.card || home.settings?.length || home.automations.length;
-    if (!all && !sheetHomes.some(content)) return undefined;
+    if (!sheetHomes.some(content)) return undefined;
     // An item: as the editor draws it, by how each behaviour starts (the same model), what isn't midi's left out
     const view = behaviourContext(this.ed, homes);
     if (!view) return { homes: sheetHomes.filter(home => content(home) || home.effectSummary) };
@@ -361,8 +368,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       return !!block.rows.length || inCard || !!block.trigger || !!(block.enchanted as unknown[] | undefined)?.length || !!(block.lines as unknown[] | undefined)?.length
         || !!(block.automations as unknown[] | undefined)?.length || !!block.effectSummary || block.launches.some(l => !l.block || midis(l.block));
     };
-    // `all` (the item sheet's Midi rules tab): the complete item, every activity and effect
-    const sections = all ? view.sections : view.sections.map(section => ({ ...section, blocks: section.blocks.filter(midis) })).filter(section => section.blocks.length || section.rows.length);
+    const sections = view.sections.map(section => ({ ...section, blocks: section.blocks.filter(midis) })).filter(section => section.blocks.length || section.rows.length);
     const item = sheetHomes[homes.findIndex(home => this.ed.homes[home.home]?.kind === "item")];
     return { view: { sections, macro: view.macro, settings: item?.settings ?? [], automations: view.header?.automations ?? [], choices: view.header?.choices ?? [] } };
   }
@@ -452,6 +458,22 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.ed.onUse?.rows.splice(Number(target.dataset.index), 1);
     this.ed.cardOpen = this.ed.cardField = this.ed.cardPlace = undefined;
     this.render();
+  }
+
+  /** A macro's own editor: DAE's for an item's or an activity's macro, its sheet for a world macro; drawn again when it closes */
+  static #onEditMacro(this: EntryEditor, _event: Event, target: HTMLElement) {
+    const found: unknown = fromUuidSync(target.dataset.uuid ?? "");
+    if (!found) return;
+    const again = () => { if (this.rendered) void this.render(); };
+    if (found instanceof Macro) {
+      void found.sheet?.render(true);
+      return void Hooks.once("updateMacro", again);
+    }
+    const Editor = globalThis.DAE?.DIMEditor;
+    if (!Editor) return void ui.notifications?.warn(i18n("midi-qol-editor.NoMacroEditor"));
+    const editor = new Editor({ document: found });
+    editor.addEventListener?.("close", again);
+    void editor.render({ force: true });
   }
 
   static #onAddHomeChoice(this: EntryEditor) {
@@ -1118,6 +1140,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   }
 
   static async #onSave(this: EntryEditor) {
+    this.savedAt = Date.now();
     if (this.ed.homes.some(h => !h.removed && (h.choicesProblem || h.drafts.some(d => d.problems.length)))) return void ui.notifications?.warn(i18n("midi-qol.EntryEditor.Problem.Fix"));
     if (!canEditEntries(this.ed.root ?? (isActivity(this.ed.document) ? this.ed.document.item : this.ed.document))) return void ui.notifications?.warn(i18n("midi-qol.EntryEditor.Problem.Permission"));
     // Only what changed is written, one document at a time
@@ -1298,8 +1321,8 @@ export function registerEntryEditorControls() {
   setRulesOpener((sheet, document, _holders, rule) => toEvents(sheet as unknown as Sheet, document, rule));
   Hooks.on("renderDocumentSheetV2", (app: foundry.applications.api.DocumentSheetV2.Any) => {
     const document = app.document;
-    // A sheet of an item or effect (the system's; the item's other sheet, opened from the item view): the way to the item view
-    if (app instanceof EntryEditor || !(document instanceof Item || document instanceof ActiveEffect) || !isOwnSheet(app, document) || !canEditEntries(document)) return;
+    // An effect's own sheet: the way to the item view (an item's sheet has it as its Midi rules tab)
+    if (app instanceof EntryEditor || !(document instanceof ActiveEffect) || !isOwnSheet(app, document) || !canEditEntries(document)) return;
     swap(app as unknown as Sheet, document as unknown as EntryDocument);
   });
   Hooks.on("renderActivitySheet", app => {

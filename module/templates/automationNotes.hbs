@@ -10,7 +10,7 @@
         {{#if notes}}<p>{{notes}}</p>{{/if}}
         {{#if settings}}<div>{{localize "midi-qol.EntryEditor.Automation.Settings"}}</div><ul>{{#each settings}}<li>{{label}}: {{value}}</li>{{/each}}</ul>{{/if}}
         <p class="hint">{{localize "midi-qol.EntryEditor.Automation.Unreadable"}}</p>
-        {{#if code}}<details class="midi-qol-entry-automation-code"><summary>{{localize "midi-qol.EntryEditor.Automation.Code"}}</summary><pre>{{code}}</pre></details>{{/if}}
+        {{#if edit}}<button type="button" class="midi-qol-entry-edit midi-qol-macro-edit" data-action="editMacro" data-uuid="{{edit}}"><i class="fa-solid fa-pen"></i> {{localize "midi-qol-editor.EditMacro"}}</button>{{/if}}{{#if code}}<details class="midi-qol-entry-automation-code"><summary>{{localize "midi-qol.EntryEditor.Automation.Code"}}</summary><pre>{{code}}</pre></details>{{/if}}
     </div>
 </details>
 {{/if}}

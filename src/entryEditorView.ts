@@ -538,7 +538,7 @@ export function automations(ed: EditorState, h: Home) {
   const hasCards = ed.homes.some(home => home.card);
   return automationNotes(h.document)
     .filter(note => !(note.atUse && (h.card || (h.kind === "item" && hasCards))))
-    .map(note => ({ ...note, title: note.installed ? note.name : note.own ? i18n("midi-qol.EntryEditor.Automation.OwnMacroTitle") : game.i18n?.format("midi-qol.EntryEditor.Automation.Title", { source: note.source, name: note.name }) ?? note.source }));
+    .map(note => ({ ...note, edit: note.own ? h.document.uuid ?? undefined : undefined, title: note.installed ? note.name : note.own ? i18n("midi-qol.EntryEditor.Automation.OwnMacroTitle") : game.i18n?.format("midi-qol.EntryEditor.Automation.Title", { source: note.source, name: note.name }) ?? note.source }));
 }
 
 /** The macros run during this activity's use: the item's and the activity's own, as steps of its card */
@@ -546,7 +546,9 @@ export function cardMacros(ed: EditorState, h: Home) {
   const item = ed.homes.find(home => home.kind === "item");
   // midi's own on-use macros are the editable rows (#onUseRows); the rest are described
   const midi = i18n("midi-qol.EntryEditor.Automation.Source.midi");
-  const notes = [...(item ? automationNotes(item.document) : []), ...automationNotes(h.document)].filter(note => note.atUse && !(ed.onUse && note.source === midi));
+  // Its own macro (the item's, the activity's) is edited where it is kept
+  const of = (home: Home) => automationNotes(home.document).map(note => ({ ...note, edit: note.own ? home.document.uuid ?? undefined : undefined }));
+  const notes = [...(item ? of(item) : []), ...of(h)].filter(note => note.atUse && !(ed.onUse && note.source === midi));
   const and = game.i18n?.localize("midi-qol.Sentence.And") ?? "and";
   return notes.map(note => ({ ...note,
     sentence: game.i18n?.format("midi-qol.EntryEditor.Automation.Step", {

@@ -282,6 +282,14 @@ export function cardContext(ed: EditorState, h: Home, at: number) {
     popover: opened && !all ? { place: ed.cardPlace, fields: { ...chipFields(opened, ed.cardField!), home: at, noAdd: true, sometimes: sometimes(ed.cardField) } } : undefined };
 }
 
+/** What a macro named in an on-use row is edited as: the item's or this activity's own macro (DAE's editor), a world macro's sheet */
+function macroToEdit(ed: EditorState, at: number, name: string): string | undefined {
+  if (name === "ItemMacro") return ed.root?.uuid ?? undefined;
+  const home = ed.homes[at];
+  if (name === "ActivityMacro") return home?.kind === "activity" ? home.document.uuid ?? undefined : undefined;
+  return game.macros?.getName(name.replace(/^Macro\./, ""))?.uuid;
+}
+
 /** The item's on-use macros as phrases: "Then run the item's macro after active effects" */
 export function onUseRows(ed: EditorState, at: number) {
   if (!ed.onUse) return undefined;
@@ -291,7 +299,7 @@ export function onUseRows(ed: EditorState, at: number) {
   const command = ed.root ? globalThis.DAE?.getItemMacroCommand(ed.root) : undefined;
   return { home: at, rows: ed.onUse.rows.map((r, i) => ({ i, home: at,
     text: game.i18n?.format("midi-qol.EntryEditor.OnUse.step", { what: name(r.macroName), when: pass(r.option) }) ?? r.macroName,
-    code: r.macroName === "ItemMacro" ? command : undefined })) };
+    code: r.macroName === "ItemMacro" ? command : undefined, edit: macroToEdit(ed, at, r.macroName) })) };
 }
 
 /** The open on-use row's fields */
@@ -300,7 +308,7 @@ export function onUseFields(ed: EditorState) {
   const row = ed.onUse?.rows[index];
   if (!row) return undefined;
   const option = (value: string, label: string, selected: boolean) => ({ value, label, selected });
-  return { index, name: row.macroName, macros: optionList("macros"),
+  return { index, name: row.macroName, edit: macroToEdit(ed, ed.at, row.macroName), macros: optionList("macros"),
     passes: Object.entries(onUseMacroOptions as Record<string, string | { label?: string }>)
       .map(([o, entry]) => option(o, i18n(typeof entry === "string" ? entry : entry.label ?? o), row.option === o)) };
 }

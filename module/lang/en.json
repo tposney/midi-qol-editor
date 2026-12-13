@@ -331,5 +331,10 @@
   "midi-qol.EntryEditor.ActivityBranch.each": "For each target:",
   "midi-qol.EntryEditor.Activity.Target.if": "{targets}, if {condition}",
   "midi-qol.EntryEditor.Activity.TargetCondition": "Only if",
-  "midi-qol.EntryEditor.Activity.TargetConditionHint": "A condition about target: only creatures meeting it can be targets (yours, the area's, the range's, and those its area affects later). target.chosen: one you targeted before the use."
+  "midi-qol.EntryEditor.Activity.TargetConditionHint": "A condition about target: only creatures meeting it can be targets (yours, the area's, the range's, and those its area affects later). target.chosen: one you targeted before the use.",
+  "midi-qol-editor.EditMacro": "Edit the macro",
+  "midi-qol-editor.NoMacroEditor": "Dynamic Active Effects' macro editor is needed to edit this macro.",
+  "midi-qol-editor.ActiveEffect": "Active effect",
+  "midi-qol-editor.NoItemEffects": "none yet",
+  "midi-qol-editor.NewEffectGroup": "New effect: {group}"
 }

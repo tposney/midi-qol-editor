@@ -99,7 +99,7 @@
     <div class="midi-qol-activity-onuse">
         {{#each onUse.rows}}
         <div class="midi-qol-activity-macro"><i class="fa-solid fa-code"></i> <button type="button" class="midi-qol-entry-chip builtin" data-action="editActivity" data-home="{{home}}" data-field="onuse.{{i}}" data-place="onuse">{{text}}</button>
-            {{#if code}}<details class="midi-qol-entry-automation-code"><summary>{{localize "midi-qol.EntryEditor.Automation.Code"}}</summary><pre>{{code}}</pre></details>{{/if}}</div>
+            {{#if edit}}<button type="button" class="midi-qol-entry-edit midi-qol-macro-edit" data-action="editMacro" data-uuid="{{edit}}"><i class="fa-solid fa-pen"></i> {{localize "midi-qol-editor.EditMacro"}}</button>{{/if}}{{#if code}}<details class="midi-qol-entry-automation-code"><summary>{{localize "midi-qol.EntryEditor.Automation.Code"}}</summary><pre>{{code}}</pre></details>{{/if}}</div>
         {{/each}}
         <button type="button" class="midi-qol-onuse-add" data-action="addOnUse" data-home="{{onUse.home}}"><i class="fa-solid fa-code"></i> {{localize "midi-qol.EntryEditor.OnUse.add"}}</button>
         {{#if (eq popover.place "onuse")}}
@@ -131,7 +131,7 @@
         {{#if notes}}<p class="hint">{{notes}}</p>{{/if}}
         {{#if settings}}<ul>{{#each settings}}<li>{{label}}: {{value}}</li>{{/each}}</ul>{{/if}}
         <p class="hint">{{localize "midi-qol.EntryEditor.Automation.Unreadable"}}</p>
-        {{#if code}}<details class="midi-qol-entry-automation-code"><summary>{{localize "midi-qol.EntryEditor.Automation.Code"}}</summary><pre>{{code}}</pre></details>{{/if}}
+        {{#if edit}}<button type="button" class="midi-qol-entry-edit midi-qol-macro-edit" data-action="editMacro" data-uuid="{{edit}}"><i class="fa-solid fa-pen"></i> {{localize "midi-qol-editor.EditMacro"}}</button>{{/if}}{{#if code}}<details class="midi-qol-entry-automation-code"><summary>{{localize "midi-qol.EntryEditor.Automation.Code"}}</summary><pre>{{code}}</pre></details>{{/if}}
     </div>
     {{/each}}
     {{#with open}}

@@ -34,6 +34,7 @@
             <datalist id="midi-qol-onuse-macros">{{#each onUse.macros}}<option value="{{value}}">{{label}}</option>{{/each}}</datalist></div></div>
         <div class="form-group"><label>{{localize "midi-qol.EntryEditor.OnUse.when"}}</label><div class="form-fields"><select name="card.onuse.option">{{#each onUse.passes}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></div></div>
         <p class="hint">{{localize "midi-qol.EntryEditor.OnUse.hint"}}</p>
+        {{#with onUse}}{{#if edit}}<button type="button" class="midi-qol-entry-edit midi-qol-macro-edit" data-action="editMacro" data-uuid="{{edit}}"><i class="fa-solid fa-pen"></i> {{localize "midi-qol-editor.EditMacro"}}</button>{{/if}}{{/with}}
         <button type="button" data-action="removeOnUse" data-index="{{onUse.index}}"><i class="fa-solid fa-trash"></i> {{localize "midi-qol.EntryEditor.Remove"}}</button>
         {{/if}}
         {{#if basics}}
@@ -172,13 +173,14 @@
         {{/each}}
         {{#if newEffect}}
         <div class="form-group">
-            <label>{{localize "midi-qol.EntryEditor.Activity.EffectWhat"}}</label>
+            <label>{{localize "midi-qol-editor.ActiveEffect"}}</label>
             <div class="form-fields"><select name="card.new.what">
                 <option value="">—</option>
-                {{#each newEffect.presets}}<optgroup label="{{label}}">{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</optgroup>{{/each}}
-                <optgroup label="{{localize "midi-qol.EntryEditor.Activity.Conditions"}}">{{#each newEffect.statuses}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</optgroup>
-                {{#if newEffect.effects.length}}<optgroup label="{{localize "midi-qol.EntryEditor.Activity.ItemEffects"}}">{{#each newEffect.effects}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</optgroup>{{/if}}
+                {{!-- Every choice is an active effect of the item, applied here: one it has, or a new one made from the choice --}}
+                <optgroup label="{{localize "midi-qol.EntryEditor.Activity.ItemEffects"}}">{{#each newEffect.effects}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{else}}<option value="" disabled>{{localize "midi-qol-editor.NoItemEffects"}}</option>{{/each}}</optgroup>
                 <option value="new" {{#if newEffect.isNew}}selected{{/if}}>{{localize "midi-qol.EntryEditor.Activity.NewEffect"}}</option>
+                {{#each newEffect.presets}}<optgroup label="{{localize "midi-qol-editor.NewEffectGroup" group=label}}">{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</optgroup>{{/each}}
+                <optgroup label="{{localize "midi-qol-editor.NewEffectGroup" group=(localize "midi-qol.EntryEditor.Activity.Conditions")}}">{{#each newEffect.statuses}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</optgroup>
             </select></div>
         </div>
         {{#with newEffect.param}}<div class="form-group"><label>{{label}}</label><div class="form-fields">
