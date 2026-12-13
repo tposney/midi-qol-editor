@@ -1,4 +1,4 @@
-import { i18n, MODULE_ID } from "./midi.js";
+import { i18n, MODULE_ID, formatRuleText, parseRuleText } from "./midi.js";
 import { eventRecord } from "./midi.js";
 import { addWorldTerm, askTermWords, termName } from "./midi.js";
 import { storedWhoName } from "./midi.js";
@@ -330,7 +330,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       views: VIEWS.map(value => ({ value, label: i18n(`midi-qol.EntryEditor.View.${value}`), active: value === this.ed.view })),
       // The rows are built once: placed by the model for an item, else listed home by home
       ...viewContext(this.ed),
-      json: draft ? draft.raw.json ?? JSON.stringify(entryForSave(draft), null, 2) : "",
+      json: draft ? draft.raw.json ?? formatRuleText(entryForSave(draft)) : "",
       entry,
       problems: draft?.problems ?? [],
       // Not wrong, but likely a mistake: an effect-only event on an item or activity
@@ -480,9 +480,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const home = this.ed.homes[this.ed.at];
     if (!home || home.choices === undefined) return;
     let list: unknown[] = [];
-    try { const parsed = JSON.parse(home.choices || "[]"); if (Array.isArray(parsed)) list = parsed; } catch { return; }
+    try { const parsed = parseRuleText(home.choices || "[]"); if (Array.isArray(parsed)) list = parsed; } catch { return; }
     list.push({ id: `choice${list.length + 1}`, label: i18n("midi-qol.EntryEditor.Choice.newLabel"), kind: "option", options: [] });
-    home.choices = JSON.stringify(list, null, 2);
+    home.choices = formatRuleText(list);
     this.render();
   }
 
@@ -490,9 +490,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const home = this.ed.homes[this.ed.at];
     if (!home || home.choices === undefined) return;
     let list: unknown[] = [];
-    try { const parsed = JSON.parse(home.choices || "[]"); if (Array.isArray(parsed)) list = parsed; } catch { return; }
+    try { const parsed = parseRuleText(home.choices || "[]"); if (Array.isArray(parsed)) list = parsed; } catch { return; }
     list.splice(Number(target.dataset.index), 1);
-    home.choices = JSON.stringify(list, null, 2);
+    home.choices = formatRuleText(list);
     this.render();
   }
 
@@ -542,9 +542,9 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (branch !== mainBranch(activityNow(this.ed, h).type)) {
       let draft = h.drafts.find(d => isBranchEntry(entryForSave(d)) === branch);
       if (!draft) { draft = draftOf(this.ed, { id: branchEntryId(branch), on: BRANCH_EVENT[branch], do: [] }); h.drafts.push(draft); }
-      const list = JSON.parse(draft.raw.do || "[]") as EntryAction[];
+      const list = parseRuleText(draft.raw.do || "[]") as EntryAction[];
       list.push(effectAction(added));
-      draft.raw.do = JSON.stringify(list, null, 2);
+      draft.raw.do = formatRuleText(list);
       draft.problems = problemsOf(this.ed, draft, h.drafts);
     }
     this.ed.effectForm = { what: "", name: "", duration: "", units: "", repeat: false, param: "" };
@@ -794,10 +794,10 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   #changeActions(change: (list: unknown[]) => void) {
     const draft = this.ed.drafts[this.ed.selected];
     let list: unknown;
-    try { list = draft ? JSON.parse(draft.raw.do || "[]") : undefined; } catch { list = undefined; }
+    try { list = draft ? parseRuleText(draft.raw.do || "[]") : undefined; } catch { list = undefined; }
     if (!draft || !Array.isArray(list)) return;
     change(list);
-    draft.raw.do = JSON.stringify(list, null, 2);
+    draft.raw.do = formatRuleText(list);
     draft.problems = problemsOf(this.ed, draft);
     this.render();
   }
@@ -814,7 +814,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (typeof data.homeChoices === "string" && home.choices !== undefined) {
       home.choices = homeChoicesFromFields(data, data.homeChoices);
       home.choicesProblem = undefined;
-      try { if (!Array.isArray(JSON.parse(home.choices || "[]"))) home.choicesProblem = i18n("midi-qol.EntryEditor.Problem.Choices"); }
+      try { if (!Array.isArray(parseRuleText(home.choices || "[]"))) home.choicesProblem = i18n("midi-qol.EntryEditor.Problem.Choices"); }
       catch (err) { home.choicesProblem = `${i18n("midi-qol.EntryEditor.Problem.Choices")}: ${(err as Error).message}`; }
     }
     // The sentence view's other fields are the entry open in its pane
@@ -824,7 +824,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       const text = String(data.json ?? "");
       draft.raw.json = text;
       try {
-        const parsed = JSON.parse(text) as Entry;
+        const parsed = parseRuleText(text) as Entry;
         this.ed.drafts[this.ed.selected] = draftOf(this.ed, parsed);
         // Checked once it is in the list (a duplicate id is against the others)
         for (const d of this.ed.drafts) d.problems = problemsOf(this.ed, d);
@@ -1150,7 +1150,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       const changes: Record<string, unknown> = {};
       if (JSON.stringify(entries) !== home.stored)
         changes[home.kind === "activity" ? "midiEntries" : home.kind === "object" ? entryHomeOf(home.document)!.path : `flags.${MODULE_ID}.entries`] = entries;
-      if (home.choices !== home.choicesStored) changes.midiChoices = JSON.parse(home.choices || "[]");
+      if (home.choices !== home.choicesStored) changes.midiChoices = parseRuleText(home.choices || "[]");
       // Effects the card added exist before anything refers to them
       if (home.card) await createNewEffects(home);
       // A new roll: the activity replaced whole, its id kept (its entries and choices with it)
@@ -1178,7 +1178,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       if (home.changes && JSON.stringify(home.changes.ends) !== home.changes.endsStored) changes["flags.dae.specialDuration"] = home.changes.ends;
       if (home.settings) {
         if (JSON.stringify(home.settings.values) !== home.settings.stored) changes[`flags.${MODULE_ID}.config`] = home.settings.values;
-        if (home.settings.spec !== home.settings.specStored) changes[`flags.${MODULE_ID}.configSpec`] = JSON.parse(home.settings.spec || "[]");
+        if (home.settings.spec !== home.settings.specStored) changes[`flags.${MODULE_ID}.configSpec`] = parseRuleText(home.settings.spec || "[]");
       }
       if (Object.keys(changes).length) await home.document.update(changes);
     }

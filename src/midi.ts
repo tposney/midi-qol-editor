@@ -70,6 +70,8 @@ export const {
   register,
   registerConfigPart,
   registeredEvents,
+  formatRuleText,
+  parseRuleText,
   reportServiceProblem,
   ruleFor,
   rulesInWords,

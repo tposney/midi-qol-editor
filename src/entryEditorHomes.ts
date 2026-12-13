@@ -1,5 +1,5 @@
-import { i18n, MODULE_ID } from "./midi.js";
-import { actionProblems, registeredEvents } from "./midi.js";
+import { i18n, MODULE_ID, formatRuleText } from "./midi.js";
+import { actionProblems, parseRuleText, registeredEvents } from "./midi.js";
 import type { Entry, EntryHome } from "./midi.js";
 import { areaUses, onUseString, parseOnUse, type RegionRule } from "./activityCard.js";
 import { entryRoot, type EntryDocument, type Home, type Draft, changesOf, isActivity, entriesOfDocument, entryHomeOf, type EditorState } from "./entryEditorState.js";
@@ -48,7 +48,7 @@ export function syncGroups(ed: EditorState): void {
     for (const at of others) {
       const home = ed.homes[at];
       if (!home || JSON.stringify(home.drafts.map(d => entryForSave(d))) === rules) continue;
-      home.drafts = (JSON.parse(rules) as Entry[]).map(entry => ({ entry, raw: { do: JSON.stringify(entry.do ?? [], null, 2), choose: entry.choose ? JSON.stringify(entry.choose, null, 2) : "" }, problems: [] }));
+      home.drafts = (JSON.parse(rules) as Entry[]).map(entry => ({ entry, raw: { do: formatRuleText(entry.do ?? []), choose: entry.choose ? formatRuleText(entry.choose) : "" }, problems: [] }));
       for (const draft of home.drafts) draft.problems = problemsOf(ed, draft, home.drafts);
     }
   }
@@ -59,15 +59,15 @@ export function homeOf(ed: EditorState, d: EntryDocument): Home {
   {
     const kind: EntryHome = entryHomeOf(d) ? "object" : isActivity(d) ? "activity" : d instanceof ActiveEffect ? "effect" : "item";
     const entries = entriesOfDocument(d);
-    const choices = kind === "activity" ? JSON.stringify((d as { midiChoices?: unknown[] }).midiChoices ?? [], null, 2) : undefined;
+    const choices = kind === "activity" ? formatRuleText((d as { midiChoices?: unknown[] }).midiChoices ?? []) : undefined;
     const values = kind === "item" ? foundry.utils.deepClone((d.getFlag?.(MODULE_ID, "config") ?? {}) as Record<string, unknown>) : undefined;
-    const spec = kind === "item" ? JSON.stringify(d.getFlag?.(MODULE_ID, "configSpec") ?? [], null, 2) : undefined;
+    const spec = kind === "item" ? formatRuleText(d.getFlag?.(MODULE_ID, "configSpec") ?? []) : undefined;
     const home: Home = {
       document: d, kind, stored: JSON.stringify(entries), choices, choicesStored: choices, ...(kind === "activity" ? { card: {} } : {}),
       ...(values && spec !== undefined ? { settings: { values, stored: JSON.stringify(values), spec, specStored: spec } } : {}),
       ...(d instanceof ActiveEffect ? { changes: changesOf(d) } : {}),
       label: kind === "item" ? i18n("midi-qol.EntryEditor.Home.item") : game.i18n?.format(`midi-qol.EntryEditor.Home.${kind}`, { name: d.name ?? "" }) ?? d.name ?? "",
-      drafts: entries.map(entry => ({ entry, raw: { do: JSON.stringify(entry.do ?? [], null, 2), choose: entry.choose ? JSON.stringify(entry.choose, null, 2) : "" }, problems: [] }))
+      drafts: entries.map(entry => ({ entry, raw: { do: formatRuleText(entry.do ?? []), choose: entry.choose ? formatRuleText(entry.choose) : "" }, problems: [] }))
     };
     for (const draft of home.drafts) draft.problems = problemsOf(ed, draft, home.drafts);
     return home;
@@ -128,7 +128,7 @@ export function goHome(ed: EditorState, target: HTMLElement) {
 }
 
 export function draftOf(ed: EditorState, entry: Entry): Draft {
-  const draft: Draft = { entry, raw: { do: JSON.stringify(entry.do ?? [], null, 2), choose: entry.choose ? JSON.stringify(entry.choose, null, 2) : "" }, problems: [] };
+  const draft: Draft = { entry, raw: { do: formatRuleText(entry.do ?? []), choose: entry.choose ? formatRuleText(entry.choose) : "" }, problems: [] };
   draft.problems = problemsOf(ed, draft);
   return draft;
 }
@@ -142,10 +142,10 @@ export function problemsOf(ed: EditorState, draft: Draft, drafts: Draft[] = ed.d
   const on = Array.isArray(entry.on) ? entry.on : entry.on ? [entry.on] : [];
   if (!on.length) problems.push(i18n("midi-qol.EntryEditor.Problem.Event"));
   for (const id of on) if (!known.has(id)) problems.push(game.i18n?.format("midi-qol.EntryEditor.Problem.UnknownEvent", { id }) ?? id);
-  try { problems.push(...actionProblems(JSON.parse(draft.raw.do || "[]"))); }
+  try { problems.push(...actionProblems(parseRuleText(draft.raw.do || "[]"))); }
   catch (err) { problems.push(`do: ${(err as Error).message}`); }
   if (draft.raw.choose.trim()) {
-    try { JSON.parse(draft.raw.choose); } catch (err) { problems.push(`choose: ${(err as Error).message}`); }
+    try { parseRuleText(draft.raw.choose); } catch (err) { problems.push(`choose: ${(err as Error).message}`); }
   }
   return problems;
 }
@@ -164,11 +164,11 @@ export function editedItem(ed: EditorState): Item.Implementation | undefined {
   return parent instanceof Item ? parent as Item.Implementation : undefined;
 }
 
-/** The entry as it is saved: its JSON fields parsed, empty fields left out */
+/** The entry as it is saved: its rule text fields read, empty fields left out */
 export function entryForSave(draft: Draft): Entry {
   const entry: Entry = { ...draft.entry };
-  try { entry.do = JSON.parse(draft.raw.do || "[]"); } catch { /* kept as it was */ }
-  if (draft.raw.choose.trim()) { try { entry.choose = JSON.parse(draft.raw.choose); } catch { /* kept */ } }
+  try { entry.do = parseRuleText(draft.raw.do || "[]") as Entry["do"]; } catch { /* kept as it was */ }
+  if (draft.raw.choose.trim()) { try { entry.choose = parseRuleText(draft.raw.choose) as Entry["choose"]; } catch { /* kept */ } }
   else delete entry.choose;
   for (const key of ["label", "if", "offer", "activity", "group"] as const) if (!entry[key]) delete entry[key];
   if (!entry.stacks) delete entry.stacks;

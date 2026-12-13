@@ -1,4 +1,4 @@
-import { i18n, specialDurationChoices } from "./midi.js";
+import { i18n, specialDurationChoices, formatRuleText, parseRuleText } from "./midi.js";
 import { conditionInWords, entrySentence } from "./midi.js";
 import { chipFields } from "./entryEditorFields.js";
 import { optionList } from "./midi.js";
@@ -47,7 +47,7 @@ export function readChanges(ed: EditorState, data: Record<string, unknown>) {
 /* The item's automation settings (lib/entries/config.ts) */
 
 export function settingsFields(h: Home): ConfigField[] {
-  try { const spec = JSON.parse(h.settings?.spec || "[]"); return Array.isArray(spec) ? spec.filter(f => f && typeof f.key === "string") : []; }
+  try { const spec = parseRuleText(h.settings?.spec || "[]"); return Array.isArray(spec) ? spec.filter(f => f && typeof f.key === "string") : []; }
   catch { return []; }
 }
 
@@ -73,7 +73,7 @@ export function readSettings(ed: EditorState, data: Record<string, unknown>) {
   if (typeof data.cfgSpec === "string") {
     h.settings.spec = data.cfgSpec;
     h.settings.problem = undefined;
-    try { if (!Array.isArray(JSON.parse(data.cfgSpec || "[]"))) h.settings.problem = i18n("midi-qol.EntryEditor.Settings.SpecProblem"); }
+    try { if (!Array.isArray(parseRuleText(data.cfgSpec || "[]"))) h.settings.problem = i18n("midi-qol.EntryEditor.Settings.SpecProblem"); }
     catch (err) { h.settings.problem = `${i18n("midi-qol.EntryEditor.Settings.SpecProblem")}: ${(err as Error).message}`; }
   }
 }
@@ -546,7 +546,7 @@ export function addAreaRule(ed: EditorState, h: Home): number {
 /** An activity's choices as rows of fields: id, label, what is chosen, how many, a list's options */
 export function homeChoiceRows(home: Home) {
   let list: Record<string, unknown>[] = [];
-  try { const parsed = JSON.parse(home.choices || "[]"); if (Array.isArray(parsed)) list = parsed; } catch { return undefined; }
+  try { const parsed = parseRuleText(home.choices || "[]"); if (Array.isArray(parsed)) list = parsed; } catch { return undefined; }
   const option = (value: string, label: string, selected: boolean) => ({ value, label, selected });
   return list.map((c, i) => {
     const kind = typeof c.kind === "string" ? c.kind : "option";
@@ -562,7 +562,7 @@ export function homeChoiceRows(home: Home) {
 export function homeChoicesFromFields(data: Record<string, unknown>, json: string): string {
   if (!Object.keys(data).some(k => k.startsWith("hc."))) return json;
   let list: Record<string, unknown>[];
-  try { const parsed = JSON.parse(json || "[]"); if (!Array.isArray(parsed)) return json; list = parsed; } catch { return json; }
+  try { const parsed = parseRuleText(json || "[]"); if (!Array.isArray(parsed)) return json; list = parsed; } catch { return json; }
   const text = (key: string) => String(data[key] ?? "").trim();
   const next = list.map((c, i) => {
     if (!(`hc.${i}.kind` in data)) return c;
@@ -579,7 +579,7 @@ export function homeChoicesFromFields(data: Record<string, unknown>, json: strin
     for (const key of Object.keys(updated)) if (updated[key] === undefined) delete updated[key];
     return updated;
   });
-  return JSON.stringify(next, null, 2);
+  return formatRuleText(next);
 }
 
 /** The area's update on save: its settings (its first form emptied once read as rules), and a save activity made for a rule added with nothing to use */

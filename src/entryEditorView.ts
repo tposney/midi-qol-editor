@@ -1,4 +1,4 @@
-import { i18n, MODULE_ID } from "./midi.js";
+import { i18n, MODULE_ID, formatRuleText, parseRuleText } from "./midi.js";
 import { actionLabel, applyingActivity, eventRecord, registeredEvents } from "./midi.js";
 import { entryChecks } from "./runRecord.js";
 import { choiceWords } from "./ruleChoices.js";
@@ -111,7 +111,7 @@ export function sentences(ed: EditorState) {
   return ed.homes.map((h, at) => {
     const kind = h.kind;
     let choices: { id?: string, label?: string, kind?: string }[] = [];
-    try { choices = h.choices ? JSON.parse(h.choices) : []; } catch { /* shown as a problem in the form */ }
+    try { choices = h.choices ? parseRuleText(h.choices) as typeof choices : []; } catch { /* shown as a problem in the form */ }
     return {
       home: at, label: h.label, single: ed.homes.length === 1, effect: kind === "effect", notice: ruleNotice(ed, h), ruleSentences: ruleSentences(ed, h, activities),
       // What the use asks first: its name and what kind of thing is chosen
@@ -259,7 +259,7 @@ export function behaviourContext(ed: EditorState, homes: ReturnType<typeof sente
   const added = { entry: (key: string) => !!baseStored && !baseKeys.has(key), activity: (id: string) => !!baseStored && !baseStored.activities.some(a => a.id === id),
     effect: (id: string) => !!baseStored && !baseStored.effects.some(f => f.id === id) };
   const summaryRows = (ed.overlay?.summary?.groups ?? []).flatMap(group => group.rows);
-  const shown = (value: unknown): string => value === undefined || value === null || value === "" ? "—" : typeof value === "boolean" ? i18n(value ? "Yes" : "No") : typeof value === "object" ? JSON.stringify(value) : String(value);
+  const shown = (value: unknown): string => value === undefined || value === null || value === "" ? "—" : typeof value === "boolean" ? i18n(value ? "Yes" : "No") : typeof value === "object" ? formatRuleText(value, { width: Infinity }) : String(value);
   const changedIn = (homeId: string, skip?: ReadonlySet<string>) => (marks?.changes ?? []).filter(c => c.home === homeId && !skip?.has(c.key)).map(c => {
     const row = summaryRows.find(r => r.key === c.key);
     const read = (value: unknown) => row?.condition && typeof value === "string" && value ? conditionText(value).text : shown(value);
@@ -566,7 +566,7 @@ export function overtimeShown(ed: EditorState): string | undefined {
   const actor = effect.parent instanceof Actor ? effect.parent as Actor.Implementation : (effect.parent as { actor?: Actor.Implementation } | null)?.actor ?? undefined;
   try {
     const read = [...(actor ? overtimeEntries(effect, actor) : []), ...activityOvertimeEntries(effect)];
-    return read.length ? JSON.stringify(read, null, 2) : undefined;
+    return read.length ? formatRuleText(read) : undefined;
   } catch { return undefined; }
 }
 
@@ -579,6 +579,6 @@ export function onUseShown(ed: EditorState): { rules: string, stay: string[] } |
   if (!holder) return undefined;
   try {
     const { entries, problems } = onUseConversion(holder);
-    return entries.length || problems.length ? { rules: entries.length ? JSON.stringify(entries, null, 2) : "", stay: problems } : undefined;
+    return entries.length || problems.length ? { rules: entries.length ? formatRuleText(entries) : "", stay: problems } : undefined;
   } catch { return undefined; }
 }
