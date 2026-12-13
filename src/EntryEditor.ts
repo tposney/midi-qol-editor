@@ -14,7 +14,7 @@ import { entryRoot, type EntryDocument, type View, VIEWS, type OverlayShow, OVER
 import { load, homeOf, relabelActivities, dirty, syncGroups, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave } from "./entryEditorHomes.js";
 import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overlayEditable, overlayContext } from "./entryEditorOverlay.js";
 import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown, onUseShown } from "./entryEditorView.js";
-import { effectEditorContext, readChanges, settingsContext, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, addAreaRule, convertFirstForm, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
+import { effectEditorContext, readChanges, settingsContext, settingsFields, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, addAreaRule, convertFirstForm, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
 import { editorSections } from "./midi.js";
 import { CHANGE_OFFERS } from "./useChangeOffers.js";
 import { readSections, saveSections, sectionContext, sectionProblems, sectionView, SECTION_PART, SECTION_TEMPLATE } from "./entryEditorSections.js";
@@ -702,8 +702,10 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const settingsHome = this.ed.homes.find(h => h.settings);
     if (settingsPane && settingsHome?.settings) {
       const values = settingsHome.settings.values;
+      // Shown: the owner's choices over each setting's default (what applies until one is chosen); only choices are kept
+      const defaults = Object.fromEntries(settingsFields(settingsHome).filter(f => f.default !== undefined).map(f => [f.key, f.default]));
       mountEntries(settingsPane, { single: true, home: "item", get: () => [], set: async () => undefined,
-        settings: { fields: configSchema(settingsHome.document as Item.Implementation), values: () => values,
+        settings: { fields: configSchema(settingsHome.document as Item.Implementation), values: () => ({ ...defaults, ...values }),
           save: async (key: string, value: unknown) => { if (value === undefined) delete values[key]; else values[key] = value; } } });
     }
     const name = this.ed.focus;
