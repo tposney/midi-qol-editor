@@ -3,7 +3,8 @@ import { canEditEntries, EntryEditor, toEvents } from "./EntryEditor.js";
 
 /*
  * An item's Automation tab in its Midi QOL settings: midi's automation as entry editor sentences, so an item automated
- * only by entries doesn't look empty, Edit opening the editor. The same view is the item sheet's Midi rules tab.
+ * only by entries doesn't look empty, Edit opening the editor. The item sheet's Midi rules tab is the same view of the
+ * complete item (every activity and effect, midi's or not).
  */
 
 const TEMPLATE = "modules/midi-qol-editor/templates/itemAutomation.hbs";
@@ -26,7 +27,7 @@ async function automationPart(item: Item.Implementation) {
 /** The item sheet's Midi rules tab: the automation view; Edit, or anything in it, swaps the sheet for the item view (at the rule clicked) */
 async function drawTab(item: Item.Implementation, tab: HTMLElement, sheet: Parameters<typeof toEvents>[0]) {
   const editor = new EntryEditor(item as unknown as ItemDoc);
-  tab.innerHTML = await foundry.applications.handlebars.renderTemplate(TEMPLATE, { ...editor.summary(), canEdit: canEditEntries(item) });
+  tab.innerHTML = await foundry.applications.handlebars.renderTemplate(TEMPLATE, { ...editor.summary(true), canEdit: canEditEntries(item) });
   const ruleAt = (target: EventTarget | null) => {
     const row = target instanceof HTMLElement ? target.closest<HTMLElement>("[data-home][data-index]") : null;
     const home = row ? editor.ed.homes[Number(row.dataset.home)] : undefined;
