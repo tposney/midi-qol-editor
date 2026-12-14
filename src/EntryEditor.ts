@@ -18,7 +18,7 @@ import { effectEditorContext, readChanges, settingsContext, settingsFields, read
 import { editorSections } from "./midi.js";
 import { CHANGE_OFFERS } from "./useChangeOffers.js";
 import { readSections, saveSections, sectionContext, sectionProblems, sectionView, SECTION_PART, SECTION_TEMPLATE } from "./entryEditorSections.js";
-import { isOwnSheet, setRulesOpener } from "./midi.js";
+import { setRulesOpener } from "./midi.js";
 import { onEntryCheck } from "./runRecord.js";
 import { configSchema, mountEntries } from "./midi.js";
 import { arrangeInspector } from "./inspector.js";
@@ -248,12 +248,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (!sheet) return;
     void sheet.render({ force: true, position: { left, top } });
   }
-
-  /** Whether it holds edits not yet saved */
-  get unsaved(): boolean { return dirty(this.ed); }
-
-  /** When it last began a save of its own (the Midi rules tab keeps the view through the item updates that follow) */
-  savedAt = 0;
 
   /** The inspector's steps the reader opened or closed */
   #steps = new Set<string>();
@@ -1140,7 +1134,6 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   }
 
   static async #onSave(this: EntryEditor) {
-    this.savedAt = Date.now();
     if (this.ed.homes.some(h => !h.removed && (h.choicesProblem || h.drafts.some(d => d.problems.length)))) return void ui.notifications?.warn(i18n("midi-qol.EntryEditor.Problem.Fix"));
     if (!canEditEntries(this.ed.root ?? (isActivity(this.ed.document) ? this.ed.document.item : this.ed.document))) return void ui.notifications?.warn(i18n("midi-qol.EntryEditor.Problem.Permission"));
     // Only what changed is written, one document at a time
@@ -1275,25 +1268,24 @@ function headerSwitch(app: { window: { header?: HTMLElement | null, controls?: H
   if (before?.parentElement === header) before.before(button); else header.append(button);
 }
 
-/** The item view of a document: the one already open, else a new one */
-function itemViewOf(document: EntryDocument, position?: { left?: number | null, top?: number | null }): EntryEditor {
-  const view = new EntryEditor(document, { view: "sentence", ...(position ? { position } : {}) });
-  const open = foundry.applications.instances.get(view.id);
-  return open instanceof EntryEditor && open.rendered ? open : view;
+/** The item view of a document: the one already open on it (or on the item it belongs to), else a new one */
+function itemViewOf(document: EntryDocument): EntryEditor {
+  const of = (entryRoot(document) ?? document).uuid;
+  for (const app of foundry.applications.instances.values()) {
+    if (app instanceof EntryEditor && app.rendered && (app.ed.root ?? app.ed.document).uuid === of) return app;
+  }
+  return new EntryEditor(document, { view: "sentence" });
 }
 
-type Sheet = { window: Parameters<typeof headerSwitch>[0]["window"], position: { left?: number | null, top?: number | null }, close(): Promise<unknown> };
-/** A sheet swapped for the item view of its document, where the sheet was; `rule`: the rule shown open */
-export function toEvents(app: Pick<Sheet, "position" | "close">, document: EntryDocument, rule?: { uuid: string, id: string }) {
-  const position = { left: app.position.left ?? undefined, top: app.position.top ?? undefined };
+/** The item view of a document, opened or, when open, brought to the front; `rule`: the rule shown open */
+export function openItemView(document: EntryDocument, rule?: { uuid: string, id: string }) {
   // One item view for a document: the one already open (not a second with its own drafts)
-  const view = itemViewOf(document, position);
+  const view = itemViewOf(document);
   if (rule) view.showRule(rule);
-  void view.render({ force: true, position });
-  void app.close();
+  void view.render({ force: true });
 }
 
-/** The editor's header button on item, effect and activity sheets (GMs and the document's owners) */
+/** The editor behind Edit on a sheet's Midi rules tab, and its header controls on activity sheets (GMs and the document's owners) */
 export function registerEntryEditorControls() {
   // The view the window was last in
   game.settings.register(EDITOR_ID, "view", { scope: "client", config: false, type: String, default: "sentence" });
@@ -1315,21 +1307,8 @@ export function registerEntryEditorControls() {
   });
   // "Edit as overlay" on an item from a compendium: the world's overlay for it, opened as the item it makes
   setOverlayOpener(overlay => void itemViewOf(overlay as unknown as EntryDocument).render({ force: true }));
-  // A sheet's header button swaps it for the events view of its document, where the sheet was (the editor's swaps back)
-  const swap = (app: Sheet, document: EntryDocument) => headerSwitch(app, "fa-solid fa-diagram-project", "midi-qol.EntryEditor.ToEvents", () => toEvents(app, document));
-  // The rules summary midi draws on the system's sheets opens this view
-  setRulesOpener((sheet, document, _holders, rule) => toEvents(sheet as unknown as Sheet, document, rule));
-  Hooks.on("renderDocumentSheetV2", (app: foundry.applications.api.DocumentSheetV2.Any) => {
-    const document = app.document;
-    // An effect's own sheet: the way to the item view (an item's sheet has it as its Midi rules tab)
-    if (app instanceof EntryEditor || !(document instanceof ActiveEffect) || !isOwnSheet(app, document) || !canEditEntries(document)) return;
-    swap(app as unknown as Sheet, document as unknown as EntryDocument);
-  });
-  Hooks.on("renderActivitySheet", app => {
-    const sheet = app as Sheet & { activity?: EntryDocument & { item?: { isOwner?: boolean } } };
-    if (!sheet.activity || !canEditEntries(sheet.activity.item)) return;
-    swap(sheet, sheet.activity);
-  });
+  // Edit on a sheet's Midi rules tab (midi draws the tab) opens this view
+  setRulesOpener((document, rule) => openItemView(document, rule));
   // onClick: Foundry 14's header controls (fvtt-types 13 doesn't have it)
   type Control = foundry.applications.api.ApplicationV2.HeaderControlsEntry & { onClick: () => void };
   Hooks.on("getHeaderControlsActivitySheet", (app, controls) => {

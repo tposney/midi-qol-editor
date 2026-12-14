@@ -79,7 +79,6 @@ export const {
   setOverlayChange,
   setOverlayOpener,
   setRulesOpener,
-  setRulesTabView,
   specialDurationChoices,
   storedWhoName,
   termName,

@@ -261,13 +261,3 @@
 .midi-qol-card-sometimes button { flex: 0 0 auto; width: auto; min-height: 0; line-height: 1.8; font-size: var(--font-size-12); }
 .midi-qol-entry-editor .midi-qol-view-toggle { flex: 0 0 auto; width: 20px; min-height: 0; height: 20px; padding: 0; margin-right: 4px; border: none; background: none; }
 .midi-qol-entry-editor .midi-qol-view-summary { cursor: pointer; opacity: 0.85; font-size: var(--font-size-13); }
-
-/* The item view in an item sheet's Midi rules tab: Foundry's own buttons, as in its window (dnd5e's sheets restyle every
-   button in them: upper case, bold Roboto). :where keeps these below the view's own rules for its buttons */
-.dnd5e2 :where(.midi-qol-entry-editor) button {
-  --button-focus-outline-color: inherit; --button-text-color: inherit; --button-hover-text-color: inherit;
-  --button-background-color: inherit; --button-hover-background-color: inherit;
-  font-size: var(--font-size-14); line-height: normal; text-transform: none; padding: 0 0.5rem; box-shadow: none; min-height: var(--button-size);
-}
-.dnd5e2 :where(.midi-qol-entry-editor) button:not(.icon) { font-family: var(--font-sans); font-weight: inherit; }
-.dnd5e2 :where(.midi-qol-entry-editor) button:hover:not(:disabled), .dnd5e2 :where(.midi-qol-entry-editor) button:focus { box-shadow: none; }
