@@ -240,7 +240,7 @@ export function cardContext(ed: EditorState, h: Home, at: number) {
     for (const a of (Array.isArray(actions) ? actions : []) as Record<string, unknown>[]) {
       const effect = a?.type === "effect" && a.mode === "apply" && typeof a.what === "string" ? itemEffects.find(e => e.name === a.what || e.id === a.what) : undefined;
       if (effect?.name) ruled.add(effect.name);
-      collect(a?.then); collect(a?.else);
+      for (const branch of MidiQOL.entries.branchKeys()) collect(a?.[branch]);
     }
   };
   for (const d of h.drafts) collect(entryForSave(d).do);

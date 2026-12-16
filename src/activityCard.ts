@@ -690,7 +690,7 @@ export function newEffectData(added: NewEffect): Record<string, unknown> {
     statuses: added.statuses ?? [],
     ...(added.changes?.length ? { system: { changes: added.changes.map(c => ({ phase: "initial", ...c })) } } : {}),
     ...(added.duration ? { duration: { value: added.duration.value, units: added.duration.units } } : {}),
-    flags: added.repeatSave ? { "midi-qol": { entries: [{ id: "repeatSave", on: "turnEnd", label: added.name, do: [{ type: "save", applying: true, then: [{ type: "end" }] }] }] } } : {}
+    flags: added.repeatSave ? { "midi-qol": { entries: [{ id: "repeatSave", on: "turnEnd", label: added.name, do: [{ type: "save", applying: true, ifSaved: [{ type: "end" }] }] }] } } : {}
   };
 }
 

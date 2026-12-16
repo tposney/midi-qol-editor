@@ -123,7 +123,7 @@ describe("activity cards", () => {
     expect(mainBranch("attack")).toBe("hit");
     const effect = newEffectData({ _id: "prone", name: "Prone", statuses: ["prone"], duration: { value: 1, units: "minutes" }, repeatSave: true, branch: "saveFailed" }) as any;
     expect(effect).toMatchObject({ _id: "prone", transfer: false, statuses: ["prone"], duration: { value: 1, units: "minutes" } });
-    expect(effect.flags["midi-qol"].entries[0]).toMatchObject({ on: "turnEnd", do: [{ type: "save", applying: true, then: [{ type: "end" }] }] });
+    expect(effect.flags["midi-qol"].entries[0]).toMatchObject({ on: "turnEnd", do: [{ type: "save", applying: true, ifSaved: [{ type: "end" }] }] });
   });
 
   it("area rules: the activity's rules at the area's events, with those still in their first form read as the same", () => {

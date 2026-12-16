@@ -9,7 +9,7 @@ import { entriesOfDocument, register, type FieldOption } from "./midi.js";
 
 type Option = string | { value: string, label?: string };
 interface Choice { id: string, label: string, options: Option[] }
-type Action = { type?: string, id?: unknown, label?: unknown, options?: unknown, then?: unknown, else?: unknown };
+type Action = { type?: string, id?: unknown, label?: unknown, options?: unknown };
 type Entry = { id: string, label?: string, choose?: { label?: string, options?: unknown }, do?: unknown };
 
 const optionsOf = (value: unknown): Option[] => Array.isArray(value) ? value.filter((o): o is Option => typeof o === "string" || (!!o && typeof o === "object" && typeof (o as { value?: unknown }).value === "string")) : [];
@@ -24,8 +24,7 @@ function askChoices(actions: unknown, found: Choice[]) {
       const spec = action;
       if (typeof spec.id === "string" && spec.id) found.push({ id: spec.id, label: typeof spec.label === "string" && spec.label ? spec.label : spec.id, options: optionsOf(spec.options) });
     }
-    askChoices(action.then, found);
-    askChoices(action.else, found);
+    for (const branch of MidiQOL.entries.branchKeys()) askChoices((action as Record<string, unknown>)[branch], found);
   }
 }
 

@@ -28,7 +28,7 @@ describe.skipIf(!hasContent)("the behaviour model", () => {
   });
 
   it("reads the activities an entry uses, and an activity a condition names", () => {
-    expect(entryActivityRefs(entry({ activity: "cost000000000000", do: [{ type: "damage", formula: "activity" }, { type: "save", activity: "save000000000000", then: [{ type: "use", activity: "follow" }] }] })))
+    expect(entryActivityRefs(entry({ activity: "cost000000000000", do: [{ type: "damage", formula: "activity" }, { type: "save", activity: "save000000000000", ifSaved: [{ type: "use", activity: "follow" }] }] })))
       .toEqual(["save000000000000", "follow", "cost000000000000"]);
     expect(namedActivity("use.activity.id === 'ABPaLpY5mrKpB4ou'")).toEqual({ activity: "ABPaLpY5mrKpB4ou" });
     expect(namedActivity("use.activity?.id === \"x\" && target.sizeRank <= actor.sizeRank")).toEqual({ activity: "x", rest: "target.sizeRank <= actor.sizeRank" });

@@ -37,7 +37,7 @@ export const NEAR = "near";
 
 export const VERB_KIND = "verb:";
 
-/** Actions whose then / else run on their roll's result */
+/** Actions whose branches (ifSaved / ifPassed / ifFailed) run on their roll's result */
 export const BRANCHING = new Set(["save", "check"]);
 
 /** A use's steps that come before its outcomes (the hit or miss, the saves' results): drawn above a card's branches */

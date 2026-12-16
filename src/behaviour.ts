@@ -214,8 +214,7 @@ function walkActions(actions: EntryAction[] | undefined, visit: (action: EntryAc
   for (const action of actions ?? []) {
     if (!action || typeof action !== "object") continue;
     visit(action);
-    walkActions(action.then, visit);
-    walkActions(action.else, visit);
+    for (const branch of MidiQOL.entries.branchKeys()) walkActions(action[branch] as EntryAction[] | undefined, visit);
   }
 }
 
