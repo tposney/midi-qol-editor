@@ -1,4 +1,5 @@
 import { EntryEditor, registerEntryEditorControls } from "./EntryEditor.js";
+import { registerSentenceInline } from "./sentenceInline.js";
 import { registerItemAutomationSection } from "./itemAutomationSection.js";
 import { registerCardContributors } from "./cardServices.js";
 import { registerRuleChoices } from "./ruleChoices.js";
@@ -6,6 +7,7 @@ import { registerRunRecord } from "./runRecord.js";
 
 /** The item view's services and contributors, its window on midi's API, its buttons on the sheets */
 export async function start() {
+  registerSentenceInline();
   // The window's partials (its templates name each other): there before it can be opened
   await foundry.applications.handlebars.loadTemplates([
     "modules/midi-qol-editor/templates/entryPane.hbs",

@@ -250,7 +250,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   }
 
   /** The inspector's steps the reader opened or closed */
-  #steps = new Set<string>();
+  #paneViews = new WeakMap<object, Record<string, unknown>>();
 
   /** The document the editor was opened on (an item, an activity, an effect) */
   #opened: EntryDocument | undefined;
@@ -726,24 +726,12 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string }) => ({ id: a.id, name: a.name })),
         effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
         actor, conditionParent: actor ?? item ?? null,
-        focus: name ? paneFocus(name) : undefined
+        focus: name ? paneFocus(name) : undefined,
+        // Its folds and the keys being added, kept while the rule is the one shown
+        view: this.#paneViews.get(draft) ?? this.#paneViews.set(draft, {}).get(draft),
+        // The side pane's outline with the editor's own controls (a branch's, in the activity card, stays as it is)
+        arranged: pane.closest(".midi-qol-view-pane") ? root => arrangeInspector(root, editedItem(this.ed) ?? null) : undefined
       });
-      // The side pane's form in the order its sentence reads (a branch's, in the activity card, stays as it is)
-      const side = pane.closest<HTMLElement>(".midi-qol-view-pane");
-      if (side) {
-        const home = this.ed.homes[this.ed.at];
-        const focused = name ? paneFocus(name) : undefined;
-        // A chip's part is shown: its step opened
-        const field = focused?.field ?? "";
-        // An action's own step (do.N, its top action's place)
-        const stepOfFocus = !focused ? undefined : focused.type !== undefined || focused.at?.includes(".do") ? `do.${/^\d+\.do\.(\d+)/.exec(focused.type ?? focused.at ?? "")?.[1] ?? 0}`
-          : /^(on|distance)/.test(field) ? "when" : field === "if" ? "if" : /^(choose|offer)/.test(field) ? "ask" : field.startsWith("who") ? "who" : "more";
-        if (stepOfFocus) { this.#steps.delete(`-${stepOfFocus}`); this.#steps.add(`+${stepOfFocus}`); }
-        // Moving its fields takes the focus midi's form gave one: given back
-        const active = document.activeElement instanceof HTMLElement && pane.contains(document.activeElement) ? document.activeElement : null;
-        arrangeInspector(pane, paneWords(this.ed, draft, home), this.#steps, side.querySelector<HTMLElement>(".midi-qol-pane-words"), editedItem(this.ed) ?? null);
-        if (active?.isConnected) { active.scrollIntoView({ block: "center" }); active.focus(); }
-      }
       if (name && paneFocus(name)) return;
     }
     if (!name) return;
