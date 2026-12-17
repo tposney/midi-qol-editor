@@ -1,10 +1,11 @@
 # Midi QOL Editor
 
 The item view for [Midi QOL](https://github.com/tposney/midi-qol) (midi-next, 14.20.0): everything an item does (its
-activities, effects and rules) read as sentences in one window and edited there, and recipes attached to items.
+activities, effects and rules) read as sentences in one window and edited there (an activity from its sentence, a
+rule as the outline of its keys), and recipes attached to items.
 
 Midi QOL itself edits rules on each sheet (an activity's Rules tab, an item's or effect's Midi QOL settings), one
-document at a time, as a form or as sentences. This module adds the whole-item editor on top. Rules written with it
+document at a time: read as sentences, edited as an outline of each rule's keys. This module adds the whole-item editor on top. Rules written with it
 are ordinary rules: a world without the module runs them, and shows and edits them on the sheets.
 
 ## Requirements
