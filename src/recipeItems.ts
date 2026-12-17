@@ -1,7 +1,8 @@
-import { MODULE_ID, canEditEntries, configOptions, configSchema, entrySentence, mountEntries, workingItem } from "./midi.js";
+import { MODULE_ID, canEditEntries, configOptions, configSchema, entrySentence, mountEntries, overlayBase, workingItem } from "./midi.js";
+import { overlayResult, saveOverlayResult } from "./entryEditorOverlay.js";
 import type { ConfigField, Entry, EntryHome, FieldOption } from "./midi.js";
 import { BRING, type AttachChoices, type RecipeField, type RecipeFlag, type RecipeRecord, type RecipeWrites, keptChoices, pendingChanges, planAttach, planDetach,
-  planMakeMine, planUpdate, recipeFields, recipeFlag, recipeRecords, sealRecord, defaultSourcePriority, offeredRecipes, type SourceChoice } from "./recipes.js";
+  planMakeMine, planUpdate, rechosen, recipeFields, recipeFlag, recipeRecords, sealRecord, defaultSourcePriority, offeredRecipes, type SourceChoice } from "./recipes.js";
 
 /*
  * Recipes on real items (docs/RecipeAttach-2026-12-16.md; what is written is planned in recipes.ts): the library (the
@@ -201,9 +202,9 @@ async function write(item: Item.Implementation, writes: RecipeWrites): Promise<v
   for (const path of writes.replace) update[path] = new foundry.data.operators.ForcedReplacement(update[path] as object);
   for (const path of writes.remove) update[path] = new foundry.data.operators.ForcedDeletion();
   if (Object.keys(update).length) await item.update(update);
-  if (writes.updateEffects.length) await item.updateEmbeddedDocuments("ActiveEffect", writes.updateEffects.filter(e => item.effects.has(String(e._id))) as never);
-  const gone = writes.deleteEffects.filter(id => item.effects.has(id));
-  if (gone.length) await item.deleteEmbeddedDocuments("ActiveEffect", gone);
+  // Each effect by itself: an overlay's result is an item in memory, whose effects take their own writes
+  for (const data of writes.updateEffects) await item.effects.get(String(data._id))?.update(data as never);
+  for (const id of writes.deleteEffects) await item.effects.get(id)?.delete();
   if (writes.record) await item.update({ [`flags.${MODULE_ID}.recipes.${writes.attachment}`]: new foundry.data.operators.ForcedReplacement(sealRecord(stored(item), writes.record)) });
 }
 
@@ -262,6 +263,25 @@ export async function updateRecipe(item: Item.Implementation, attachment: string
   return true;
 }
 
+/**
+ * An attachment's parts chosen again (which of the item's activities or effects it uses): its rules are written again
+ * naming the new ones; a part it brought that is still chosen stays as it is
+ * @returns whether it was changed
+ */
+export async function rechooseRecipe(item: Item.Implementation, attachment: string): Promise<boolean> {
+  const rec = recipeRecords(stored(item))[attachment];
+  const recipe = await recipeData(rec?.source, rec?.recipe);
+  const source = (await libraryRecipes()).find(r => r.flag.id === rec?.recipe)?.uuid ?? rec?.source;
+  if (!rec || !recipe || !source || !canEditEntries(item)) return false;
+  const picked = await reviewRecipe(item, source, { rechoose: attachment });
+  if (!picked) return false;
+  const { choices, keepParts } = rechosen(stored(item), attachment, recipe, picked.slots);
+  // New field changes asked in the same review are approved there
+  choices.changes = picked.changes;
+  await write(item, planUpdate(stored(item), attachment, recipe, choices, () => foundry.utils.randomID(), source, keepParts));
+  return true;
+}
+
 const homeOfKind = (kind: string): EntryHome => kind === "activity" || kind === "effect" ? kind : "item";
 
 /**
@@ -271,14 +291,16 @@ const homeOfKind = (kind: string): EntryHome => kind === "activity" || kind === 
  * @param options.host the activity or effect it is attached to, when that is already chosen
  * @returns the choices, or undefined when closed
  */
-export async function reviewRecipe(item: Item.Implementation, recipeUuid: string, options: { update?: string, host?: string } = {}): Promise<AttachChoices | undefined> {
+export async function reviewRecipe(item: Item.Implementation, recipeUuid: string, options: { update?: string, host?: string, rechoose?: string } = {}): Promise<AttachChoices | undefined> {
   const recipe = await recipeData(recipeUuid);
   const flag = recipe ? recipeFlag(recipe) : undefined;
   if (!recipe || !flag) return undefined;
   const itemData = stored(item);
-  const kept = options.update ? keptChoices(itemData, options.update, recipe) : undefined;
+  // An update asks only what is new; choosing its parts again asks for every part, as it stands
+  const again = options.rechoose ? recipeRecords(itemData)[options.rechoose] : undefined;
+  const kept = options.update ?? options.rechoose ? keptChoices(itemData, (options.update ?? options.rechoose)!, recipe) : undefined;
   const fields = recipeFields(recipe);
-  const slots = fields.filter(f => f.type === "activity" || f.type === "effect").filter(f => !kept || kept.missing.includes(f.key));
+  const slots = fields.filter(f => f.type === "activity" || f.type === "effect").filter(f => !!again || !kept || kept.missing.includes(f.key));
   const asked = pendingChanges(itemData, recipe).filter(c => !kept || kept.newChanges.includes(c.key));
   const hosts = kept || flag.attach === "item" ? [] : hostCandidates(item, flag).filter(o => !options.host || o.value === options.host);
   const activities = Object.entries(((recipe.system as Stored | undefined)?.activities ?? {}) as Record<string, { name?: string, type?: string, midiEntries?: Entry[] }>);
@@ -290,11 +312,16 @@ export async function reviewRecipe(item: Item.Implementation, recipeUuid: string
   const show = (value: unknown) => value === undefined || value === null || value === "" ? say("Review.Empty") : typeof value === "object" ? JSON.stringify(value) : String(value);
   const content = await foundry.applications.handlebars.renderTemplate("modules/midi-qol-editor/templates/recipeReview.hbs", {
     update: !!kept,
-    intro: say(kept ? "Review.IntroUpdate" : "Review.Intro", { recipe: String(recipe.name ?? flag.id), version: flag.version, item: item.name }),
+    intro: say(again ? "Review.IntroRechoose" : kept ? "Review.IntroUpdate" : "Review.Intro", { recipe: String(recipe.name ?? flag.id), version: flag.version, item: item.name }),
     hosts: hosts.length ? { label: say(`Review.Host.${flag.attach}`), options: hosts } : undefined,
     slots: slots.map(f => {
       const candidates = slotCandidates(item, f);
-      const optionsOf = [...candidates.map(o => ({ value: o.value, label: o.label })), ...(f.bring ? [{ value: BRING, label: say("Review.Bring") }] : [])];
+      // First offered: the item's own part that fits; the recipe's own when the recipe says so (`default: "@bring"`: nothing of the item's is likelier)
+      const own = f.bring ? [{ value: BRING, label: say("Review.Bring") }] : [];
+      const fitting = candidates.map(o => ({ value: o.value, label: o.label }));
+      const ordered = f.default === BRING ? [...own, ...fitting] : [...fitting, ...own];
+      const now = again?.slots?.[f.key];
+      const optionsOf = ordered.map(o => ({ ...o, selected: now ? o.value === now : o === ordered[0] }));
       return { key: f.key, label: String(f.label ?? f.key), hint: f.hint, options: optionsOf, blocked: optionsOf.length ? "" : say("Review.Lacks", { what: String(f.label ?? f.key) }) };
     }),
     rules: kept ? [] : [...words((recipe.flags as Record<string, { entries?: Entry[] }> | undefined)?.[MODULE_ID]?.entries, homeOfKind(flag.attach)),
@@ -308,7 +335,7 @@ export async function reviewRecipe(item: Item.Implementation, recipeUuid: string
   const plain = fields.filter(f => f.type !== "activity" && f.type !== "effect").map(f => { const { scope, bring, ...rest } = f; void scope; void bring; return rest; });
   const settings: Stored = {};
   const result = await foundry.applications.api.DialogV2.wait({
-    window: { title: say(kept ? "Review.TitleUpdate" : "Review.Title"), icon: "fa-solid fa-book-open" },
+    window: { title: say(again ? "Review.TitleRechoose" : kept ? "Review.TitleUpdate" : "Review.Title"), icon: "fa-solid fa-book-open" },
     position: { width: 560 },
     classes: ["midi-qol-recipe-review"],
     content,
@@ -321,7 +348,7 @@ export async function reviewRecipe(item: Item.Implementation, recipeUuid: string
         settings: { fields: configSchema(holder), values: shown, save: async (key: string, value: unknown) => { if (value === undefined) delete settings[key]; else settings[key] = value; } } });
     },
     buttons: [{
-      action: "attach", label: say(kept ? "Review.Update" : "Review.Attach"), icon: "fa-solid fa-check", default: true,
+      action: "attach", label: say(again ? "Review.Rechoose" : kept ? "Review.Update" : "Review.Attach"), icon: "fa-solid fa-check", default: true,
       callback: (_event: Event, button: HTMLButtonElement) => {
         const form = button.form!;
         const picked = (name: string) => (form.elements.namedItem(name) as HTMLSelectElement | null)?.value ?? "";
@@ -399,6 +426,18 @@ export async function confirmDetach(item: Item.Implementation, attachment: strin
   return true;
 }
 
+/**
+ * Where a recipe of the item is written: the item, or for an overlay its result in memory, saved to the overlay after
+ * (an overlay keeps only its difference from its base)
+ */
+export async function recipeTarget(item: Item.Implementation): Promise<{ item: Item.Implementation, save(): Promise<void> }> {
+  const flag = item.parent ? undefined : item.getFlag(MODULE_ID, "overlay");
+  const base = flag ? await overlayBase(item, flag).catch(() => undefined) : undefined;
+  if (!base) return { item, save: async () => undefined };
+  const working = overlayResult(item, base).item;
+  return { item: working, save: async () => { await saveOverlayResult(item, working, base); } };
+}
+
 /** Every item with a recipe attached (the world's, and its actors'), each attachment against the library; the ticked ones updated */
 export async function recipeStatusDialog(): Promise<void> {
   const items = [...(game.items ?? []), ...[...(game.actors ?? [])].flatMap(actor => [...actor.items])].filter(item => !!midiFlag(item, "recipes") && canEditEntries(item));
@@ -416,7 +455,12 @@ export async function recipeStatusDialog(): Promise<void> {
     rejectClose: false
   }).catch(() => undefined) as number[] | undefined;
   let updated = 0;
-  for (const at of picked ?? []) if (await updateRecipe(rows[at].item, rows[at].status.attachment)) updated++;
+  for (const at of picked ?? []) {
+    const target = await recipeTarget(rows[at].item);
+    if (!await updateRecipe(target.item, rows[at].status.attachment)) continue;
+    await target.save();
+    updated++;
+  }
   if (picked?.length) ui.notifications?.info(say("Status.Updated", { n: String(updated) }));
 }
 
@@ -424,6 +468,7 @@ export async function recipeStatusDialog(): Promise<void> {
 export async function recipesBarContext(item: Item.Implementation | undefined) {
   if (!(item instanceof Item) || !canEditEntries(item)) return undefined;
   const attached = (await recipeStatus(item)).map(status => ({ attachment: status.attachment, name: status.name, version: say("Bar.Version", { version: status.version }), due: status.due,
+    parts: status.found && !!Object.keys(status.record.slots ?? {}).length,
     note: !status.found ? say("Bar.NotFound") : status.due ? say("Bar.Due", { latest: status.latest ?? "" }) : "" }));
   return { attached, gm: !!game.user?.isGM };
 }
@@ -439,5 +484,5 @@ export function recipeOfRule(item: Item.Implementation | undefined, home: EntryH
 
 /** What other code (and the tests) call: MidiQOL.apps.Recipes */
 export const recipesApi = { library: libraryRecipes, blocked: recipeBlocked, slotCandidates, hostCandidates, review: reviewRecipe, attach: attachRecipe, chooseAndAttach, detach: detachRecipe, confirmDetach,
-  attachDropped, update: updateRecipe, makeMine: makeRecipeMine, status: recipeStatus, statusDialog: recipeStatusDialog,
-  sources: recipeSources, setSources: setRecipeSources, sourcesDialog: recipeSourcesDialog };
+  attachDropped, update: updateRecipe, rechoose: rechooseRecipe, makeMine: makeRecipeMine, status: recipeStatus, statusDialog: recipeStatusDialog,
+  sources: recipeSources, setSources: setRecipeSources, sourcesDialog: recipeSourcesDialog, target: recipeTarget };

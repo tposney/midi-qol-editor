@@ -211,4 +211,21 @@ Added 2026-12-17, after the first build:
 - **A recipe dragged onto the item view** is reviewed and attached (`attachDropped`); on an activity's or effect's
   block, to that one.
 
+- **Parts are written into the rules (2026-12-17, the user's choice of "C").** A slot is no longer a setting of the
+  item. On attaching, `"@config.<slot>"` (and `config.<slot>` in a condition, and the host) in the recipe's rules is
+  replaced by the chosen part's id; the record keeps the choice (`slots`). Only the recipe's other settings become
+  scoped settings of the item. **Parts** on the bar chooses them again (`rechosen`, then the update's writes): a part
+  the recipe brought that is still chosen stays, one no longer chosen is removed. This replaces "slots are stored
+  the same way: the chosen part's id" above.
+- **Overlay items (2026-12-17).** A recipe is attached to an overlay through its result (the base with the overlay
+  applied, an item in memory: `overlayResult`), from the overlay's item view shown as the item it makes, or by
+  `MidiQOL.apps.Recipes.target(overlay)` (the item to write to, and `save()`). `saveOverlayResult` then writes the
+  overlay: its difference from the base (midi's `writeOverlayFrom`), and three flags the difference doesn't carry,
+  kept on the overlay item: `recipes` (the records), `configSpec` and `config`. A setting's chosen value is written as
+  its field's default, since an overlaid item reads the overlay's `configSpec` and has no values of its own. Records
+  are sealed again against what the overlay stores (`resealedRecords`): the server and other modules add to a new
+  effect, which must not read as an edit. Shown as the overlay alone or as the base, the bar is off; an overlay with
+  no base takes recipes on itself. Limit: a base item with a `configSpec` of its own hides the overlay's (midi reads
+  the item's first), so a recipe's options don't reach items overlaid from such a base.
+
 Not built: "Save as recipe" (authoring), broad recipes made of granular ones.

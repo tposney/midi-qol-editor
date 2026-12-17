@@ -415,5 +415,10 @@
   "midi-qol-editor.Recipes.Sources.Drop": "No longer a source",
   "midi-qol-editor.Recipes.Sources.Add": "Add a compendium",
   "midi-qol-editor.Recipes.Sources.AddHint": "An Item compendium of this world or a module that holds recipes. The same as right-clicking it: Holds midi recipes.",
-  "midi-qol-editor.Recipes.Bar.Sources": "Recipe sources"
+  "midi-qol-editor.Recipes.Bar.Sources": "Recipe sources",
+  "midi-qol-editor.Recipes.Review.TitleRechoose": "Choose a recipe's parts",
+  "midi-qol-editor.Recipes.Review.IntroRechoose": "The parts of {item} that {recipe} uses. Its rules are written again naming the ones you choose.",
+  "midi-qol-editor.Recipes.Review.Rechoose": "Apply",
+  "midi-qol-editor.Recipes.Bar.Rechoose": "Parts",
+  "midi-qol-editor.Recipes.Bar.RechooseHint": "Choose again which of the item's activities or effects this recipe uses"
 }

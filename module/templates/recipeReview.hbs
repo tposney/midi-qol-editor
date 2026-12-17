@@ -9,7 +9,7 @@
     <fieldset><legend>{{localize "midi-qol-editor.Recipes.Review.Needs"}}</legend>
         {{#each slots}}
         <div class="form-group"><label>{{label}}</label><div class="form-fields">
-            {{#if blocked}}<span class="midi-qol-recipe-blocked">{{blocked}}</span>{{else}}<select name="slot.{{key}}">{{#each options}}<option value="{{value}}">{{label}}</option>{{/each}}</select>{{/if}}
+            {{#if blocked}}<span class="midi-qol-recipe-blocked">{{blocked}}</span>{{else}}<select name="slot.{{key}}">{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>{{/if}}
         </div>{{#if hint}}<p class="hint">{{hint}}</p>{{/if}}</div>
         {{/each}}
     </fieldset>

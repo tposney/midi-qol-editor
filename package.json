@@ -1,6 +1,6 @@
 {
   "name": "midi-qol-editor",
-  "version": "0.1.0",
+  "version": "14.20.0",
   "description": "The item view for Midi QOL: an item's rules, activities and effects read and edited as sentences",
   "type": "module",
   "private": true,

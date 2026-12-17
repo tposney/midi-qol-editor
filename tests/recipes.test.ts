@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BRING, applyWrites, attachmentOfRule, keptChoices, pendingChanges, planAttach, planDetach, planMakeMine, planUpdate, offeredRecipes, defaultSourcePriority, recipeMismatch, recipeRecords, sealRecord, updateDue } from "../src/recipes.js";
+import { BRING, applyWrites, rechosen, attachmentOfRule, keptChoices, pendingChanges, planAttach, planDetach, planMakeMine, planUpdate, offeredRecipes, defaultSourcePriority, recipeMismatch, recipeRecords, resealedRecords, sealRecord, updateDue } from "../src/recipes.js";
 
 type Stored = Record<string, unknown>;
 const midi = (doc: Stored) => (doc.flags as Record<string, Stored>)["midi-qol"];
@@ -43,7 +43,7 @@ describe("recipes", () => {
     expect(pendingChanges(item(), recipe())).toEqual([{ key: "system.uses.max", was: "", set: "1" }]);
   });
 
-  it("attaches with a slot filled from the item: rules under the attachment's id, settings in its scope", () => {
+  it("attaches with a slot filled from the item: rules under the attachment's id naming the part, its options as settings in its scope", () => {
     const { writes, next } = attach(item(), "itemSave00000000", { times: 3 });
     expect(writes.attachment).toBe("repeat-save");
     const activities = (next.system as Stored).activities as Record<string, Stored>;
@@ -59,13 +59,17 @@ describe("recipes", () => {
     const each = (midi(effects[1]).entries as Stored[])[0];
     expect(each.id).toBe("repeat-save.each");
     expect((each.do as Stored[])[1].text).toBe("@choices.repeat-save.pick");
-    expect(midi(next).config).toEqual({ colour: "red", "repeat-save": { times: 3, save: "itemSave00000000" } });
-    expect((midi(next).configSpec as Stored[]).map(f => [f.key, f.scope])).toEqual([["colour", undefined], ["save", "repeat-save"], ["times", "repeat-save"]]);
-    expect((midi(next).configSpec as Stored[])[1].bring).toBeUndefined();
+    // The part chosen for the slot is named in the rules, not read from a setting
+    expect((each.do as Stored[])[0].activity).toBe("itemSave00000000");
+    expect(JSON.stringify(next)).not.toContain("@config.save");
+    // Only its options are settings of the item
+    expect(midi(next).config).toEqual({ colour: "red", "repeat-save": { times: 3 } });
+    expect((midi(next).configSpec as Stored[]).map(f => [f.key, f.scope])).toEqual([["colour", undefined], ["times", "repeat-save"]]);
     // Only the approved change that changes something
     expect((next.system as { uses: Stored }).uses.max).toBe("1");
     const rec = recipeRecords(next)["repeat-save"];
     expect(rec.changes).toEqual([{ key: "system.uses.max", was: "", set: "1" }]);
+    expect(rec.slots).toEqual({ save: "itemSave00000000" });
     expect(rec.rules).toEqual(["item::repeat-save.pick", "activity:itemSave00000000:repeat-save.again", `effect:${String(effects[1]._id)}:repeat-save.each`]);
     expect(Object.keys(rec.parts.effects)).toEqual([effects[1]._id]);
     expect(rec.parts.effects[String(effects[1]._id)].hash).not.toBe("");
@@ -79,7 +83,8 @@ describe("recipes", () => {
     const brought = Object.keys(activities).find(id => id !== "itemSave00000000")!;
     const effect = (next.effects as Stored[])[1];
     expect((activities[brought].effects as Stored[])[0]._id).toBe(effect._id);
-    expect((midi(next).config as Record<string, Stored>)["repeat-save"].save).toBe(brought);
+    expect(recipeRecords(next)["repeat-save"].slots).toEqual({ save: brought });
+    expect(((midi(effect).entries as Stored[])[0].do as Stored[])[0].activity).toBe(brought);
     expect(recipeRecords(next)["repeat-save"].parts.activities[brought].from).toBe("recipeSave000000");
   });
 
@@ -137,8 +142,9 @@ describe("recipes", () => {
     expect(rec.version).toBe("2");
     expect(rec.parts.effects[String(effect._id)]).toEqual(recipeRecords(next)["repeat-save"].parts.effects[String(effect._id)]);
     expect(rec.changes).toEqual([{ key: "system.uses.max", was: "", set: "1" }]);
-    expect((midi(updated).config as Record<string, Stored>)["repeat-save"]).toEqual({ times: 4, save: "itemSave00000000" });
-    expect((midi(updated).configSpec as Stored[]).filter(f => f.scope === "repeat-save")).toHaveLength(2);
+    expect((midi(updated).config as Record<string, Stored>)["repeat-save"]).toEqual({ times: 4 });
+    expect((midi(updated).configSpec as Stored[]).filter(f => f.scope === "repeat-save").map(f => f.key)).toEqual(["times"]);
+    expect(rec.slots).toEqual({ save: "itemSave00000000" });
   });
 
   it("an update asks for a slot whose part is gone", () => {
@@ -161,6 +167,33 @@ describe("recipes", () => {
     expect(recipeRecords(updated)["repeat-save"].declined).toEqual(["system.uses.max"]);
   });
 
+  it("a slot's default only orders the review: it is not kept as the setting's default on the item", () => {
+    const first = recipe();
+    (midi(first).configSpec as Stored[])[0].default = BRING;
+    const next = applyWrites(item(), planAttach(item(), first, { slots: { save: BRING }, changes: [] }, newId));
+    expect((midi(next).configSpec as Stored[]).find(f => f.key === "save")).toBeUndefined();
+    expect((midi(next).configSpec as Stored[]).find(f => f.key === "times")?.default).toBe(1);
+  });
+
+  it("its parts chosen again: the rules name the new part; a part it brought that is still chosen stays as it is", () => {
+    const { next } = attach(item(), BRING, { times: 2 });
+    const brought = recipeRecords(next)["repeat-save"].slots!.save;
+    // The same part again: kept, not made anew
+    const same = rechosen(next, "repeat-save", recipe(), { save: brought });
+    expect(same).toEqual({ choices: { host: undefined, slots: { save: BRING }, changes: ["system.uses.max"], settings: { times: 2 } }, keepParts: [brought] });
+    const again = applyWrites(next, planUpdate(next, "repeat-save", recipe(), same.choices, newId, undefined, same.keepParts));
+    expect(Object.keys((again.system as Stored).activities as Stored)).toEqual(["itemSave00000000", brought]);
+    expect(recipeRecords(again)["repeat-save"].slots).toEqual({ save: brought });
+    // The item's own part chosen in its place: the recipe's own goes, and the rules name the item's
+    const other = rechosen(next, "repeat-save", recipe(), { save: "itemSave00000000" });
+    expect(other.keepParts).toEqual([]);
+    const moved = applyWrites(next, planUpdate(next, "repeat-save", recipe(), other.choices, newId, undefined, other.keepParts));
+    expect(Object.keys((moved.system as Stored).activities as Stored)).toEqual(["itemSave00000000"]);
+    const each = (midi((moved.effects as Stored[]).at(-1)!).entries as Stored[])[0];
+    expect((each.do as Stored[])[0].activity).toBe("itemSave00000000");
+    expect((midi(moved).config as Record<string, Stored>)["repeat-save"]).toEqual({ times: 2 });
+  });
+
   it("make this mine removes only the record", () => {
     const { next } = attach(item(), BRING);
     const mine = applyWrites(next, planMakeMine(next, "repeat-save"));
@@ -168,15 +201,21 @@ describe("recipes", () => {
     expect({ ...mine, flags: { "midi-qol": { ...midi(mine), recipes: undefined } } }).toEqual({ ...next, flags: { "midi-qol": { ...midi(next), recipes: undefined } } });
   });
 
-  it("attaches to a host effect: the recipe item's rules go to it, and the host is a setting", () => {
+  it("attaches to a host effect: the recipe item's rules go to it, and a rule that names its host names that effect", () => {
     const onEffect = recipe("1");
     (midi(onEffect).recipe as Stored).attach = "effect";
     const writes = planAttach(item(), onEffect, { host: "itemEffect000000", slots: { save: "itemSave00000000" }, changes: [] }, newId);
     const next = applyWrites(item(), writes);
     expect((midi((next.effects as Stored[])[0]).entries as Stored[]).map(e => e.id)).toEqual(["repeat-save.pick"]);
     expect(midi(next).entries).toEqual(midi(item()).entries);
-    expect((midi(next).config as Record<string, Stored>)["repeat-save"].host).toBe("itemEffect000000");
     expect(writes.record!.host).toEqual({ kind: "effect", id: "itemEffect000000" });
+    const hosted = recipe("1");
+    (midi(hosted).recipe as Stored).attach = "effect";
+    (midi(hosted).entries as Stored[])[0] = { id: "pick", on: "turnEnd", if: "hasEffect(self, { effect: config.host }) && config.times > 1", do: [{ type: "effect", mode: "remove", what: "@config.host", to: "self" }] };
+    const rule = (midi((applyWrites(item(), planAttach(item(), hosted, { host: "itemEffect000000", slots: { save: "itemSave00000000" }, changes: [] }, newId)).effects as Stored[])[0]).entries as Stored[])[0];
+    expect((rule.do as Stored[])[0].what).toBe("itemEffect000000");
+    // In a condition the part is named too; an option is still read as a setting
+    expect(rule.if).toBe("hasEffect(self, { effect: 'itemEffect000000' }) && config.times > 1");
     expect(() => planAttach(item(), onEffect, { slots: { save: BRING }, changes: [] }, newId)).toThrow();
   });
 
@@ -188,5 +227,23 @@ describe("recipes", () => {
     expect(names(offeredRecipes(found, {}, { "midi-qol-content": 100 }))).toEqual(["a@world", "b@midi-qol-content", "c@world:world.mine"]);
     expect(names(offeredRecipes(found, { world: { off: true } }, { "midi-qol-content": 100 }))).toEqual(["a@midi-qol-content", "b@midi-qol-content", "c@world:world.mine"]);
     expect(names(offeredRecipes(found, { "other-module": { priority: 500 }, "midi-qol-content": { priority: 450 } }))).toEqual(["a@midi-qol-content", "b@midi-qol-content", "c@other-module"]);
+  });
+
+  it("seals a record again where its parts are stored anew: an unedited part stays unedited, an edited one stays edited", () => {
+    const attached = applyWrites(item(), planAttach(item(), recipe("1"), { slots: { save: BRING }, changes: [] }, newId));
+    const rec = Object.values(recipeRecords(attached))[0];
+    const [activityId] = Object.keys(rec.parts.activities), [effectId] = Object.keys(rec.parts.effects);
+    const sealed = { ...attached, flags: { "midi-qol": { ...midi(attached), recipes: { [Object.keys(recipeRecords(attached))[0]]: sealRecord(attached, rec) } } } } as Stored;
+    // Stored elsewhere: the effect gains another module's flag there
+    const elsewhere = JSON.parse(JSON.stringify(sealed)) as Stored;
+    const effect = (elsewhere.effects as Stored[]).find(e => e._id === effectId)!;
+    effect.flags = { ...(effect.flags as Stored), other: { added: true } };
+    const again = Object.values(resealedRecords(sealed, elsewhere))[0];
+    expect(again.parts.effects[effectId].hash).not.toBe(Object.values(recipeRecords(sealed))[0].parts.effects[effectId].hash);
+    expect(planDetach({ ...elsewhere, flags: { "midi-qol": { ...midi(elsewhere), recipes: { [Object.keys(recipeRecords(sealed))[0]]: again } } } } as Stored, Object.keys(recipeRecords(sealed))[0]).kept).toEqual([]);
+    // Edited before it was stored again: its seal is left, so it still reads as edited
+    const editedBefore = JSON.parse(JSON.stringify(sealed)) as Stored;
+    ((editedBefore.system as Stored).activities as Record<string, Stored>)[activityId].name = "Mine now";
+    expect(Object.values(resealedRecords(editedBefore, editedBefore))[0].parts.activities[activityId].hash).toBe(Object.values(recipeRecords(sealed))[0].parts.activities[activityId].hash);
   });
 });

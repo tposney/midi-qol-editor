@@ -26,6 +26,7 @@
     <div class="midi-qol-view-recipe" data-attachment="{{attachment}}">
         <span class="midi-qol-view-overlay-name"><strong>{{name}}</strong> <span class="hint">{{version}}{{#if note}} · {{note}}{{/if}}</span></span>
         {{#if due}}<button type="button" data-action="updateRecipe" data-attachment="{{attachment}}"><i class="fa-solid fa-arrows-rotate"></i> {{localize "midi-qol-editor.Recipes.Bar.UpdateButton"}}</button>{{/if}}
+        {{#if parts}}<button type="button" data-action="rechooseRecipe" data-attachment="{{attachment}}" data-tooltip="{{localize "midi-qol-editor.Recipes.Bar.RechooseHint"}}"><i class="fa-solid fa-sliders"></i> {{localize "midi-qol-editor.Recipes.Bar.Rechoose"}}</button>{{/if}}
         <button type="button" data-action="detachRecipe" data-attachment="{{attachment}}"><i class="fa-solid fa-link-slash"></i> {{localize "midi-qol-editor.Recipes.Bar.Detach"}}</button>
         <button type="button" data-action="makeRecipeMine" data-attachment="{{attachment}}" data-tooltip="{{localize "midi-qol-editor.Recipes.Bar.MakeMineHint"}}"><i class="fa-solid fa-file-import"></i> {{localize "midi-qol-editor.Recipes.Bar.MakeMine"}}</button>
     </div>

@@ -27,6 +27,7 @@ export interface RecipeFlag {
   changes?: { key: string, value: unknown }[];
 }
 /** A setting of the recipe; of type activity or effect it is a slot: one of the item's parts, or (`bring`) the recipe's own */
+/** A slot's `default: "@bring"`: the review offers the recipe's own part first (for a slot nothing of the item's is likelier to fill) */
 export interface RecipeField { key: string, label?: string, type?: string, filter?: string, scope?: string, default?: unknown, bring?: string, [other: string]: unknown }
 export interface RecipeRecord {
   recipe: string;
@@ -40,9 +41,11 @@ export interface RecipeRecord {
   parts: { activities: Record<string, BroughtPart>, effects: Record<string, BroughtPart> };
   /** The item's fields it set: what each was, and what it set (a list: a field's path as a key would be stored nested) */
   changes: { key: string, was: unknown, set: unknown }[];
+  /** The part chosen for each slot (its id on the item): written into its rules, kept for an update or a new choice */
+  slots?: Record<string, string>;
   /** Field changes the creator declined: not asked about again at an update */
   declined?: string[];
-  /** The settings it added (their keys in its scope) */
+  /** The settings it added (their keys in its scope): its options; a slot is no setting on the item */
   settings: string[];
 }
 export interface BroughtPart { from: string, hash: string }
@@ -117,6 +120,22 @@ const edited = (item: Stored, rec: RecipeRecord, kind: "activity" | "effect", id
   const was = (kind === "activity" ? rec.parts.activities : rec.parts.effects)[id]?.hash;
   return !!now && !!was && contentHash(partContent(now)) !== was;
 };
+
+/**
+ * The item's records when its parts are stored again somewhere else (an overlay's result written to the overlay, where
+ * the server and other modules add to a new effect): a brought part unedited before is unedited as stored now
+ */
+export function resealedRecords(before: Stored, after: Stored): Record<string, RecipeRecord> {
+  const records = clone(recipeRecords(before));
+  for (const rec of Object.values(records)) {
+    for (const [id, part] of Object.entries(rec.parts?.activities ?? {})) if (activitiesOf(after)[id] && !edited(before, rec, "activity", id)) part.hash = contentHash(partContent(activitiesOf(after)[id]));
+    for (const [id, part] of Object.entries(rec.parts?.effects ?? {})) {
+      const now = effectsOf(after).find(e => e._id === id);
+      if (now && !edited(before, rec, "effect", id)) part.hash = contentHash(partContent(now));
+    }
+  }
+  return records;
+}
 
 /** Why a recipe can't be offered for an item of this type, attached here ("": it can) */
 export function recipeMismatch(recipe: Stored, itemType: string, where: AttachKind): "" | "notRecipe" | "itemType" | "attach" {
@@ -197,9 +216,20 @@ export function planAttach(item: Stored, recipe: Stored, choices: AttachChoices,
   };
   const ruleIds = [midi(recipe).entries, ...Object.values(activitiesOf(recipe)).map(a => record(a).midiEntries), ...effectsOf(recipe).map(e => midi(e).entries)]
     .flatMap(entriesOf).map(e => String(e.id));
-  const rules = (value: unknown) => entriesOf(value).map(rule => remap(attachedRule(rule, id, ruleIds)));
+  // A part the recipe names through a slot (or its host) is named itself in the attachment's rules: "@config.<slot>" where a
+  // rule gives a part, config.<slot> in a condition
+  const named: Record<string, string> = { ...slotValues, ...(hostId ? { host: hostId } : {}) };
+  const withParts = <T>(value: T): T => {
+    let text = JSON.stringify(value);
+    for (const [key, part] of Object.entries(named)) {
+      text = text.split(`"@config.${key}"`).join(JSON.stringify(part));
+      text = text.replace(new RegExp(`(?<![\\w.@])config\\.${key}(?![\\w])`, "g"), `'${part}'`);
+    }
+    return JSON.parse(text) as T;
+  };
+  const rules = (value: unknown) => entriesOf(value).map(rule => withParts(remap(attachedRule(rule, id, ruleIds))));
   const rec: RecipeRecord = { recipe: flag.id, version: flag.version, ...(source ? { source } : {}), ...(typeof recipe.name === "string" ? { name: recipe.name } : {}),
-    ...(hostId ? { host: { kind: flag.attach, id: hostId } } : {}), rules: [], parts: { activities: {}, effects: {} }, changes: [], settings: [] };
+    ...(hostId ? { host: { kind: flag.attach, id: hostId } } : {}), rules: [], parts: { activities: {}, effects: {} }, changes: [], settings: [], ...(Object.keys(slotValues).length ? { slots: slotValues } : {}) };
 
   // Rules for parts the item already has are added to those parts' own
   const itemRules = entriesOf(midi(item).entries);
@@ -243,16 +273,15 @@ export function planAttach(item: Stored, recipe: Stored, choices: AttachChoices,
   for (const [homeId, given] of activityRules) writes.update[`system.activities.${homeId}.midiEntries`] = given;
   for (const [homeId, given] of effectRules) writes.updateEffects.push({ _id: homeId, [`flags.${MIDI}.entries`]: given });
 
-  // Its settings, in the attachment's scope; a slot's value is its part's id; the host is a setting too ("@config.host")
+  // Its options, as settings in the attachment's scope (a slot is not one: its part is named in the rules)
+  const options = fields.filter(field => !isSlot(field));
   const spec = list(midi(item).configSpec).filter(f => f.scope !== id);
-  for (const field of fields) {
-    const { bring, ...kept } = field;
-    void bring;
-    spec.push({ ...kept, scope: id });
+  for (const field of options) {
+    spec.push({ ...field, scope: id });
     rec.settings.push(field.key);
   }
-  if (fields.length) writes.update[`flags.${MIDI}.configSpec`] = spec;
-  const values: Stored = { ...clone(choices.settings ?? {}), ...slotValues, ...(hostId ? { host: hostId } : {}) };
+  if (options.length || spec.length !== list(midi(item).configSpec).length) writes.update[`flags.${MIDI}.configSpec`] = spec;
+  const values: Stored = Object.fromEntries(Object.entries(clone(choices.settings ?? {})).filter(([key]) => options.some(field => field.key === key)));
   if (Object.keys(values).length) { writes.update[`flags.${MIDI}.config.${id}`] = values; writes.replace.push(`flags.${MIDI}.config.${id}`); }
 
   for (const change of pendingChanges(item, recipe)) {
@@ -293,7 +322,7 @@ function withoutRules(item: Stored, rec: RecipeRecord, writes: RecipeWrites, gon
  * What detaching writes: its rules, the parts it brought, its settings and record go; each field it set that still
  * holds that value goes back to what it was. A brought part the creator edited is kept unless `removeEdited`.
  */
-export function planDetach(item: Stored, attachment: string, { removeEdited = false, keepChanges = false }: { removeEdited?: boolean, keepChanges?: boolean } = {}): RecipeWrites {
+export function planDetach(item: Stored, attachment: string, { removeEdited = false, keepChanges = false, keepParts = [] }: { removeEdited?: boolean, keepChanges?: boolean, keepParts?: string[] } = {}): RecipeWrites {
   const rec = recipeRecords(item)[attachment];
   const writes = empty(attachment);
   if (!rec) return writes;
@@ -302,7 +331,7 @@ export function planDetach(item: Stored, attachment: string, { removeEdited = fa
     for (const id of Object.keys(parts)) {
       const part = kind === "activity" ? record(activitiesOf(item)[id]) : effectsOf(item).find(e => e._id === id);
       if (!part || !Object.keys(part).length) continue;
-      if (!removeEdited && edited(item, rec, kind, id)) { writes.kept.push({ kind, id, name: String(part.name ?? id) }); continue; }
+      if (keepParts.includes(id) || (!removeEdited && edited(item, rec, kind, id))) { writes.kept.push({ kind, id, name: String(part.name ?? id) }); continue; }
       if (kind === "activity") { gone.activities.add(id); writes.remove.push(`system.activities.${id}`); }
       else { gone.effects.add(id); writes.deleteEffects.push(id); }
     }
@@ -357,7 +386,8 @@ export function keptChoices(item: Stored, attachment: string, recipe: Stored): {
   const missing: string[] = [];
   const exists = (kind: string | undefined, id: unknown) => typeof id === "string" && (kind === "activity" ? id in activitiesOf(item) : effectsOf(item).some(e => e._id === id));
   for (const field of recipeFields(recipe)) {
-    const value = values[field.key];
+    // A slot's part is the record's (an attachment made before parts were written into its rules kept it as a setting)
+    const value = isSlot(field) ? rec?.slots?.[field.key] ?? values[field.key] : values[field.key];
     if (!isSlot(field)) { if (value !== undefined) settings[field.key] = value; continue; }
     // A slot filled by a part the recipe brought is brought again; one whose part is gone, or that is new, is asked
     const brought = typeof value === "string" && value in (field.type === "activity" ? rec?.parts?.activities ?? {} : rec?.parts?.effects ?? {});
@@ -376,12 +406,13 @@ export function keptChoices(item: Stored, attachment: string, recipe: Stored): {
  * What updating to the recipe's current version writes: the attachment's rules and unedited brought parts replaced,
  * its settings, slots and host kept, an edited brought part kept as it is.
  * @param choices the kept choices (keptChoices), with any new slot filled and new changes approved
+ * @param keepParts parts it brought that stay whatever their state (a new choice of parts that still names them)
  */
-export function planUpdate(item: Stored, attachment: string, recipe: Stored, choices: AttachChoices, newId: () => string, source?: string): RecipeWrites {
+export function planUpdate(item: Stored, attachment: string, recipe: Stored, choices: AttachChoices, newId: () => string, source?: string, keepParts: string[] = []): RecipeWrites {
   const rec = recipeRecords(item)[attachment];
   if (!rec) throw new Error("not attached");
   // Fields the old version set stay as they are (the new version's changes are asked about against them)
-  const off = planDetach(item, attachment, { keepChanges: true });
+  const off = planDetach(item, attachment, { keepChanges: true, keepParts });
   const bare = applyWrites(item, off);
   // A brought part the creator edited stays and stands for the new version's
   const keep: Record<string, BroughtPart & { id: string }> = {};
@@ -406,6 +437,24 @@ export function planUpdate(item: Stored, attachment: string, recipe: Stored, cho
   writes.updateEffects = [...changed.values()].filter(change => !off.deleteEffects.includes(String(change._id)));
   writes.record = on.record;
   return writes;
+}
+
+/**
+ * The choices for an attachment whose parts are chosen again: a part it brought that is picked as it stands stays
+ * (the recipe's own, kept), any other pick is the item's part
+ * @param slots the new pick for each slot: a part's id, or BRING for a new one of the recipe's own
+ */
+export function rechosen(item: Stored, attachment: string, recipe: Stored, slots: Record<string, string>): { choices: AttachChoices, keepParts: string[] } {
+  const rec = recipeRecords(item)[attachment];
+  const choices = keptChoices(item, attachment, recipe).choices;
+  const brought = new Set([...Object.keys(rec?.parts?.activities ?? {}), ...Object.keys(rec?.parts?.effects ?? {})]);
+  const keepParts: string[] = [];
+  choices.slots = {};
+  for (const [key, picked] of Object.entries(slots)) {
+    if (brought.has(picked)) { keepParts.push(picked); choices.slots[key] = BRING; }
+    else choices.slots[key] = picked;
+  }
+  return { choices, keepParts };
 }
 
 /** "Make this mine": the record goes and nothing else; the rules and parts are the item's own */

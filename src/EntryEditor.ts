@@ -4,16 +4,16 @@ import { addWorldTerm, askTermWords, termName } from "./midi.js";
 import { storedWhoName } from "./midi.js";
 import type { Entry, EntryAction, EntryWho } from "./midi.js";
 import { recipe } from "./midi.js";
-import { attachDropped, chooseAndAttach, confirmDetach, makeRecipeMine, recipeOfRule, recipeSourcesDialog, recipeStatusDialog, recipesBarContext, updateRecipe } from "./recipeItems.js";
+import { attachDropped, chooseAndAttach, confirmDetach, makeRecipeMine, rechooseRecipe, recipeOfRule, recipeSourcesDialog, recipeStatusDialog, recipesBarContext, updateRecipe } from "./recipeItems.js";
 import { cardFieldName } from "./entryEditorFields.js";
 import { ConditionBuilder } from "./midi.js";
-import { adoptOverlay, overlayNoteFor, type OverlayMode, setOverlayChange, setOverlayOpener, writeOverlayFrom } from "./midi.js";
+import { adoptOverlay, overlayNoteFor, type OverlayMode, setOverlayChange, setOverlayOpener } from "./midi.js";
 import { optionList } from "./midi.js";
 import { addKindDefs, effectPresetDefs } from "./cardServices.js";
 import { effectAction, mainBranch, type NewEffect, onUseString, NEW_KINDS, newActivityData, type NewKind, BRANCH_EVENT, branchEntryId, isBranchEntry, partFormula, type ActivityBranch } from "./activityCard.js";
 import { entryRoot, type EntryDocument, type Draft, type View, VIEWS, type OverlayShow, OVERLAY_SHOWS, effectSummary, canEditEntries, isActivity, entriesOfDocument, entryHomeOf, EditorState } from "./entryEditorState.js";
 import { load, homeOf, relabelActivities, dirty, syncGroups, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave } from "./entryEditorHomes.js";
-import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overlayEditable, overlayContext } from "./entryEditorOverlay.js";
+import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overlayEditable, overlayContext, saveOverlayResult } from "./entryEditorOverlay.js";
 import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown, onUseShown } from "./entryEditorView.js";
 import { effectEditorContext, readChanges, settingsContext, settingsFields, settingPath, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, addAreaRule, convertFirstForm, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
 import { editorSections } from "./midi.js";
@@ -133,6 +133,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       attachRecipe: EntryEditor.#onRecipe,
       updateRecipe: EntryEditor.#onRecipe,
       detachRecipe: EntryEditor.#onRecipe,
+      rechooseRecipe: EntryEditor.#onRecipe,
       makeRecipeMine: EntryEditor.#onRecipe,
       recipeStatus: EntryEditor.#onRecipe,
       recipeSources: EntryEditor.#onRecipe,
@@ -324,7 +325,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         first: this.ed.selected === 0, last: this.ed.selected >= home.drafts.length - 1 } : undefined,
       overlay: this.ed.view === "sentence" ? await overlayContext(this.ed) : undefined,
       itemOverlay: this.ed.view === "sentence" ? itemOverlayContext(this.ed) : undefined,
-      recipesBar: this.ed.view === "sentence" && !this.ed.overlay ? await recipesBarContext(this.ed.root) : undefined,
+      recipesBar: this.ed.view === "sentence" && this.#recipesHere ? await recipesBarContext(this.ed.root) : undefined,
       addWhat: this.ed.root ? { open: this.ed.addWhatOpen, kinds: [...NEW_KINDS.map(k => ({ value: k,
         label: i18n(`midi-qol.EntryEditor.AddWhat.${k}`), hint: i18n(`midi-qol.EntryEditor.AddWhat.${k}Hint`) })),
         ...(this.ed.addWhatOpen ? addKindDefs(this.ed.root).map(def => ({ value: `x:${def.id}`, label: i18n(def.label), hint: def.hint ? i18n(def.hint) : "" })) : [])] } : undefined,
@@ -405,6 +406,24 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     return draft && home ? recipeOfRule(this.ed.root, home.kind, (home.document as { id?: string | null }).id ?? "", draft.entry.id) : undefined;
   }
 
+  /** Recipes are attached to an item, and to an overlay through its result (or itself, when it has no base to show one against) */
+  get #recipesHere(): boolean {
+    const o = this.ed.overlay;
+    return !o || (overlayEditable(this.ed) && (overlayWorking(this.ed) || !o.base));
+  }
+
+  /** What a recipe wrote is shown: on an overlay's result it is written to the overlay first */
+  async #recipeWritten() {
+    const o = this.ed.overlay;
+    if (!o) return this.#reopen();
+    if (o.base && this.ed.root && overlayWorking(this.ed)) {
+      const unsaid = await saveOverlayResult(o.item, this.ed.root, o.base);
+      if (unsaid.length) ui.notifications?.warn(`${i18n("midi-qol.Overlay.Unsaid")}: ${unsaid.join(", ")}`);
+    }
+    showOverlay(this.ed, o.show);
+    this.render();
+  }
+
   /** The same view on the item again: its overlay came, went or became its own */
   async #reopen() {
     const item = this.ed.root;
@@ -415,13 +434,13 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
   async #onDropRecipe(event: DragEvent) {
     const item = this.ed.root;
     const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event) as { type?: string, uuid?: string };
-    if (!(item instanceof Item) || data.type !== "Item" || !data.uuid || this.ed.overlay) return;
+    if (!(item instanceof Item) || data.type !== "Item" || !data.uuid || !this.#recipesHere) return;
     const dropped = await fromUuid(data.uuid).catch(() => null);
     if (!(dropped instanceof Item) || !(dropped.flags as Record<string, { recipe?: unknown } | undefined>)[MODULE_ID]?.recipe) return;
     if (dirty(this.ed)) return void ui.notifications?.warn(i18n("midi-qol-editor.Recipes.Bar.SaveFirst"));
     const home = this.ed.homes[Number((event.target as HTMLElement | null)?.closest<HTMLElement>("[data-home]")?.dataset.home ?? -1)];
     const host = home && home.kind !== "item" ? { kind: home.kind, id: (home.document as { id?: string | null }).id ?? "" } : undefined;
-    if (await attachDropped(item, data.uuid, host)) await this.#reopen();
+    if (await attachDropped(item, data.uuid, host)) await this.#recipeWritten();
   }
 
   /** The recipes bar: a recipe attached, updated, detached or made the item's own (written at once, then the view read again) */
@@ -438,13 +457,14 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (action === "attachRecipe") done = !!await chooseAndAttach(item);
     else if (action === "updateRecipe") done = await updateRecipe(item, attachment);
     else if (action === "detachRecipe") done = await confirmDetach(item, attachment);
+    else if (action === "rechooseRecipe") done = await rechooseRecipe(item, attachment);
     else if (action === "makeRecipeMine") {
       const name = target.closest(".midi-qol-view-recipe")?.querySelector("strong")?.textContent ?? attachment;
       const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: i18n("midi-qol-editor.Recipes.Bar.MakeMine") },
         content: `<p>${foundry.utils.escapeHTML(game.i18n?.format("midi-qol-editor.Recipes.Bar.MakeMineConfirm", { recipe: name, item: item.name ?? "" }) ?? "")}</p>` });
       done = !!ok && await makeRecipeMine(item, attachment);
     }
-    if (done) await this.#reopen();
+    if (done) await this.#recipeWritten();
   }
 
   static async #onAdoptOverlay(this: EntryEditor) {
@@ -1241,7 +1261,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     // An overlay's result: what was edited is in the working copy; the overlay gets its difference from the base
     const o = this.ed.overlay;
     if (o?.base && this.ed.root && overlayWorking(this.ed)) {
-      const unsaid = await writeOverlayFrom(o.item, this.ed.root, o.base);
+      const unsaid = await saveOverlayResult(o.item, this.ed.root, o.base);
       if (unsaid.length) ui.notifications?.warn(`${i18n("midi-qol.Overlay.Unsaid")}: ${unsaid.join(", ")}`);
       showOverlay(this.ed, "result");
       return void this.render();

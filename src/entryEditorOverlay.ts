@@ -1,9 +1,10 @@
 import { i18n, MODULE_ID } from "./midi.js";
 import { overlayReach, overlayModeOf, overlayNoteFor, overlaysOn, type OverlayMode, overlayBase, overlaySummary, workingItem } from "./midi.js";
 import { mergeOverlay } from "./midi.js";
-import { conditionText } from "./midi.js";
+import { conditionText, writeOverlayFrom } from "./midi.js";
 import { type EntryDocument, type OverlayShow, OVERLAY_SHOWS, entriesOfDocument, type EditorState } from "./entryEditorState.js";
 import { load, entryForSave } from "./entryEditorHomes.js";
+import { resealedRecords } from "./recipes.js";
 
 /* The entry editor's overlay, drawn as the item it makes: functions of its state (entryEditorState.ts) */
 
@@ -17,6 +18,45 @@ export async function resolveOverlay(ed: EditorState) {
   showOverlay(ed, o.show);
 }
 
+type Stored = Record<string, unknown>;
+/** What an overlay keeps for its result beside its difference from the base: its settings and the recipes attached to it */
+const KEPT_FLAGS = ["recipes", "configSpec", "config"] as const;
+const midiFlags = (data: Stored): Stored => ((data.flags ??= {}) as Record<string, Stored>)[MODULE_ID] ??= {};
+
+/** An overlay's result, in memory: its base with it applied, its settings and attached recipes on it */
+export function overlayResult(overlay: Item.Implementation, base: Item.Implementation): { item: Item.Implementation, marks: ReturnType<typeof mergeOverlay>["marks"] } {
+  const own = overlay.toObject() as unknown as Stored;
+  const { merged, marks } = mergeOverlay(base.toObject() as unknown as Stored, own);
+  delete merged.folder;
+  for (const key of KEPT_FLAGS) if (midiFlags(own)[key] !== undefined) midiFlags(merged)[key] = midiFlags(own)[key];
+  return { item: workingItem(merged), marks };
+}
+
+/**
+ * An overlay's result written to the overlay: its difference from the base, and its settings and attached recipes.
+ * A setting's value becomes its default, which is what an overlaid item starts with. Returns what it couldn't carry.
+ */
+export async function saveOverlayResult(overlay: Item.Implementation, working: Item.Implementation, base: Item.Implementation): Promise<string[]> {
+  const unsaid = await writeOverlayFrom(overlay, working, base);
+  const stored = working.toObject() as unknown as Stored;
+  const now = midiFlags(stored), was = midiFlags(base.toObject() as unknown as Stored), kept = midiFlags(overlay.toObject() as unknown as Stored);
+  const values = (now.config ?? {}) as Record<string, unknown>;
+  const valueOf = (field: { key: string, scope?: string }) => field.scope ? (values[field.scope] as Stored | undefined)?.[field.key] : values[field.key];
+  const spec = Array.isArray(now.configSpec) ? (now.configSpec as { key: string, scope?: string }[]).map(field => valueOf(field) === undefined ? field : { ...field, default: valueOf(field) }) : undefined;
+  // Its recipes' parts as the overlay now holds them
+  const recipes = now.recipes ? resealedRecords(stored, overlayResult(overlay, base).item.toObject() as unknown as Stored) : undefined;
+  const filled = (value: unknown) => value && typeof value === "object" && Object.keys(value).length ? value : undefined;
+  const next: Stored = { recipes: filled(recipes), configSpec: filled(spec), config: filled(now.config) };
+  const update: Stored = {};
+  for (const key of KEPT_FLAGS) {
+    const value = JSON.stringify(next[key]) === JSON.stringify(was[key]) ? undefined : next[key];
+    if (JSON.stringify(value) === JSON.stringify(kept[key])) continue;
+    update[`flags.${MODULE_ID}.${key}`] = value === undefined ? new foundry.data.operators.ForcedDeletion() : Array.isArray(value) ? value : new foundry.data.operators.ForcedReplacement(value as object);
+  }
+  if (Object.keys(update).length) await overlay.update(update as Item.UpdateData);
+  return unsaid;
+}
+
 /** Load what an overlay is shown as: its base with it applied (an item in memory, never saved), its base, or itself */
 export function showOverlay(ed: EditorState, show: OverlayShow) {
   const o = ed.overlay;
@@ -25,12 +65,11 @@ export function showOverlay(ed: EditorState, show: OverlayShow) {
   o.show = o.base ? show : "overlay";
   o.marks = undefined;
   let document = o.item;
-  if (o.base && o.show !== "overlay") {
-    const base = o.base.toObject() as unknown as Record<string, unknown>;
-    let data = base;
-    if (o.show !== "base") ({ merged: data, marks: o.marks } = mergeOverlay(base, o.item.toObject() as unknown as Record<string, unknown>));
+  // In memory, never saved: what is edited here is written to the overlay as its difference from the base
+  if (o.base && o.show === "result") ({ item: document, marks: o.marks } = overlayResult(o.item, o.base));
+  else if (o.base && o.show === "base") {
+    const data = o.base.toObject() as unknown as Stored;
     delete data.folder;
-    // In memory, never saved: what is edited here is written to the overlay as its difference from the base
     document = workingItem(data);
   }
   load(ed, document as unknown as EntryDocument);
