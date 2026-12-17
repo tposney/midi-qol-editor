@@ -84,6 +84,14 @@ describe("activity cards", () => {
     expect(attack.midiEntries.map((e: any) => [e.id, e.on])).toEqual([["activity-hit", "use.target.hit"], ["other", "use.end"]]);
   });
 
+  it("an enchant activity: the item it enchants opens its fields, and only a change is written", () => {
+    const imbue: ActivityData = { type: "enchant", restrictions: { type: "weapon" }, midiProperties: { enchantItem: "unarmed-strike" } };
+    expect(activityCard(imbue, t).when[0]).toMatchObject({ field: "enchant", text: 'Activity.EnchantsOwn{"item":"Unarmed Strike"}' });
+    expect(activityUpdate(imbue, { enchantItem: "unarmed-strike", enchantType: "weapon" })).toEqual({});
+    expect(activityUpdate(imbue, { enchantItem: "quarterstaff, club", enchantType: "" })).toEqual({ "midiProperties.enchantItem": "quarterstaff, club", "restrictions.type": "" });
+    expect(activityUpdate(imbue, { enchantItem: "" })).toEqual({ "midiProperties.enchantItem": "" });
+  });
+
   it("other conversions: healing from damage, a save's defaults, a utility's roll; branches to the matching one", () => {
     const damage = { type: "damage", damage: { parts: [{ number: 1, denomination: 8, types: ["healing"] }] } };
     expect((convertActivity(damage, "heal", { spell: false }) as any).healing).toEqual(damage.damage.parts[0]);

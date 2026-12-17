@@ -8,6 +8,7 @@ import type { Entry, EntryHome } from "./midi.js";
 import { entrySentence, triggerGroups } from "./midi.js";
 import { triggersFor, triggerTypeOf } from "./midi.js";
 import { recipeHint, recipeLabel, recipesFor } from "./midi.js";
+import { recipeOfRule } from "./recipeItems.js";
 import { activityOvertimeEntries, onUseConversion, overtimeEntries } from "./midi.js";
 import { chipField } from "./entryEditorFields.js";
 import { conditionText } from "./midi.js";
@@ -130,6 +131,7 @@ export function sentences(ed: EditorState) {
         const who = entry.who && !Array.isArray(entry.who) && entry.who.is !== "near" ? entry.who.is : undefined;
         return {
           index, home: at, id: entry.id, number: index + 1, problems: draft.problems, options: sentence.options,
+          recipe: recipeOfRule(ed.root, kind, (h.document as { id?: string | null }).id ?? "", entry.id),
           expanded: ed.expanded && ed.at === at && ed.selected === index,
           run: lastRun(h, entry.id), runMark: runMark(h, entry.id),
           lines: sentence.lines.map(line => ({ indent: line.indent * 22, parts: line.parts.map(part => ({ ...part, index, home: at })) })),

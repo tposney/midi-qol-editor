@@ -1,6 +1,6 @@
 # Recipes: attaching one to an item
 
-Design for review, 2026-12-16. Nothing here is built. It covers the attach step and its requirements review, and the
+Design of 2026-12-16; built 2026-12-17 (see "As built" at the end). The text below is the design as reviewed. It covers the attach step and its requirements review, and the
 update, detach and "make this mine" steps that depend on how attaching stores things. The library browser and recipe
 authoring are sketched at the end.
 
@@ -152,13 +152,60 @@ and saving values (`entryEditorCard.ts` `settingsContext`, `EntryEditor.ts` sett
 - **Broad recipes** made of granular ones.
 - **Shipped library**: a recipes pack in Midi QOL Content.
 
-## Decisions needed
+## Decisions
 
-1. **The name**: recipe for the bundle and "rule template" for today's one-rule recipes, or another name for the bundle?
-2. **`bring` on a slot** (the recipe supplies a part when the item has none): wanted, or must every slot be filled from
-   the item?
-3. **Field changes**: ticked one by one as above, or all-or-nothing?
-4. **Detach and changed fields**: put back the old value as above, or leave the item as it is?
-5. **An edited brought part at update**: ask each time as above, or always keep the creator's edit?
-6. **Rule ids** `<attachment id>.<rule id>`: these show in the editor and in rule state. Acceptable?
-7. **Who may attach**: anyone who can edit the item's rules, or the GM only?
+Given 2026-12-17:
+
+1. **The name**: recipe for the bundle; today's one-rule recipes become "rule templates".
+2. **`bring` on a slot**: allowed. A recipe may supply a part the item lacks.
+3. **Field changes**: approved one by one.
+4. **Detach and changed fields**: each field the recipe changed goes back to its old value, unless it no longer holds
+   what the recipe set (changed by hand since).
+5. **An edited brought part at update**: the creator's edit is always kept.
+6. **Rule ids** `<attachment id>.<rule id>`: accepted ("yes I think").
+7. **Who may attach**: whoever may edit the item's rules: midi-next's `canEditEntries` (the GM; an owner when the world setting `EntryEditorPlayers` is on and no edit guard refuses). No new setting.
+
+## As built (2026-12-17)
+
+Code: `src/recipes.ts` (what attach, update and detach write, from stored data; unit tests `tests/recipes.test.ts`),
+`src/recipeItems.ts` (the library, the review, the writes, the status list, `MidiQOL.apps.Recipes`), the recipes bar
+and read-only recipe rules in the item view. Quench: midi-qol-tests-next batch 227. Wiki: Authoring and Overlays,
+"Recipes".
+
+Where it differs from the design above:
+
+- **The record** also names the recipe (`name`), lists its settings' keys, and the changes the creator declined
+  (`declined`: not asked about again at an update). `changes` is a list of `{ key, was, set }` (a field path as a key
+  would be stored nested). `parts` holds, per brought part, the recipe's part it came from and its content hash.
+- **The host** of a recipe attached to an activity or effect is also a setting of the attachment: rules name it as
+  `"@config.host"`.
+- **A part of the recipe no slot brings** is always added. Ids of the recipe's parts are replaced by the new ids
+  wherever the brought parts and rules name them.
+- **A rule reading another recipe rule's choice** (`"@choices.<rule id>"`) follows that rule's new id.
+- **Attach, update and detach write at once**, not with the editor's Save; they are refused while the editor has
+  unsaved changes.
+- **Read-only** means: a recipe's rule shows its recipe, has no remove button, and its form takes no input. The JSON
+  view does not stop an edit.
+- **The library** is the world's recipe items and compendiums marked by the GM (world setting
+  `midi-qol-editor.recipePacks`) or in a manifest (`flags.midi-qol.recipes` on the pack). Greyed-out reasons come from
+  the index, without loading the recipes.
+- **The status list** is a dialog (tick and update), opened from the recipes bar.
+- **Attach from an activity or effect**: there is one Attach button, on the item; the review asks which activity or
+  effect when the recipe attaches to one.
+
+Added 2026-12-17, after the first build:
+
+- **Sources.** A recipe's source is the world's items (`world`), a compendium the GM marked (`world:<pack>`) or a
+  module (its id), as midi's overlay sources are. World setting `midi-qol-editor.recipeSources` holds each source's
+  switch and priority (defaults 400 / 300 / 200, or what a module's manifest declares). Of several recipes with one
+  id only the highest priority source's is offered; status and Update resolve a recipe by its id through the library
+  first, then by the uuid it was attached from. The GM's Recipe sources window sets them and adds or drops a world
+  compendium. What is found is kept until a recipe, a recipe compendium or the settings change.
+- **The shipped pack**: Midi QOL Content `pack-src/recipes` (18 recipes in 6 folders, pack `midiqol-recipes`,
+  priority 100), from a survey of the rules in the sample, SRD and overlay items; `test/recipes.test.mjs` checks them.
+- **A setting or a choice as any value of an action** (midi-next `lib/entries/namedValues.ts`, read in the engine's
+  `runAction`): built for the four recipes that needed it, added to the pack (18 recipes): extra damage of a chosen
+  type on the caster's hits, damage of a chosen type each turn, a check of a chosen ability and skill to break free,
+  advantage or disadvantage on the save.
+
+Not built: "Save as recipe" (authoring), broad recipes made of granular ones.

@@ -1,0 +1,33 @@
+<div class="midi-qol-recipe-review-body">
+    <p>{{intro}}</p>
+    {{#if hosts}}
+    <fieldset><legend>{{localize "midi-qol-editor.Recipes.Review.Where"}}</legend>
+        <div class="form-group"><label>{{hosts.label}}</label><div class="form-fields"><select name="host">{{#each hosts.options}}<option value="{{value}}">{{label}}</option>{{/each}}</select></div></div>
+    </fieldset>
+    {{/if}}
+    {{#if slots.length}}
+    <fieldset><legend>{{localize "midi-qol-editor.Recipes.Review.Needs"}}</legend>
+        {{#each slots}}
+        <div class="form-group"><label>{{label}}</label><div class="form-fields">
+            {{#if blocked}}<span class="midi-qol-recipe-blocked">{{blocked}}</span>{{else}}<select name="slot.{{key}}">{{#each options}}<option value="{{value}}">{{label}}</option>{{/each}}</select>{{/if}}
+        </div>{{#if hint}}<p class="hint">{{hint}}</p>{{/if}}</div>
+        {{/each}}
+    </fieldset>
+    {{/if}}
+    {{#unless update}}
+    <fieldset><legend>{{localize "midi-qol-editor.Recipes.Review.Adds"}}</legend>
+        {{#each rules}}<div class="midi-qol-recipe-rule">{{this}}</div>{{/each}}
+        {{#each parts}}<div class="midi-qol-recipe-part"><i class="fa-solid fa-plus"></i> {{this}}</div>{{/each}}
+        {{#unless (or rules.length parts.length)}}<p class="hint">{{localize "midi-qol-editor.Recipes.Review.Nothing"}}</p>{{/unless}}
+    </fieldset>
+    {{/unless}}
+    {{#if changes.length}}
+    <fieldset><legend>{{localize "midi-qol-editor.Recipes.Review.Changes"}}</legend>
+        <p class="hint">{{localize "midi-qol-editor.Recipes.Review.ChangesHint"}}</p>
+        {{#each changes}}<label class="checkbox midi-qol-recipe-change"><input type="checkbox" name="change" value="{{key}}" checked> {{text}}</label>{{/each}}
+    </fieldset>
+    {{/if}}
+    {{#if hasSettings}}
+    <fieldset><legend>{{localize "midi-qol-editor.Recipes.Review.Settings"}}</legend><div data-recipe-settings></div></fieldset>
+    {{/if}}
+</div>

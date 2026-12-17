@@ -61,11 +61,16 @@ function conditionRows(body: HTMLElement, parent: Actor | Item | null): void {
   }
 }
 
+/** Each condition's rows as last arranged (by where it is in the rule): the pane is drawn again at every change */
+const keptRows = new Map<string, { tree?: unknown }>();
+
 function conditionRowsOf(input: HTMLTextAreaElement, parent: Actor | Item | null, focused: boolean): void {
   const group = input.closest<HTMLElement>(".midi-qol-entries-condition");
   if (!group || input.hidden) return;
   const rows = document.createElement("div");
-  void mountConditionRows(rows, { value: input.value, label: i18n("midi-qol.EntryEditor.Field.if"), parent, onChange: value => {
+  const at = `${input.dataset.entriesAt ?? ""}.${input.dataset.entriesField ?? ""}`;
+  const keep = keptRows.get(at) ?? keptRows.set(at, {}).get(at);
+  void mountConditionRows(rows, { value: input.value, label: i18n("midi-qol.EntryEditor.Field.if"), parent, keep, onChange: value => {
     input.value = value;
     input.dispatchEvent(new Event("change", { bubbles: true }));
   } }).then(() => { if (focused && rows.isConnected) rows.querySelector<HTMLElement>("select, input, button")?.focus(); });

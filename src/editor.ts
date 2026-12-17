@@ -4,6 +4,7 @@ import { registerItemAutomationSection } from "./itemAutomationSection.js";
 import { registerCardContributors } from "./cardServices.js";
 import { registerRuleChoices } from "./ruleChoices.js";
 import { registerRunRecord } from "./runRecord.js";
+import { recipesApi, registerRecipeLibrary } from "./recipeItems.js";
 
 /** The item view's services and contributors, its window on midi's API, its buttons on the sheets */
 export async function start() {
@@ -22,12 +23,16 @@ export async function start() {
     "modules/midi-qol-editor/templates/automationNotes.hbs",
     "modules/midi-qol-editor/templates/settings.hbs",
     "modules/midi-qol-editor/templates/itemAutomation.hbs",
-    "modules/midi-qol-editor/templates/editorSection.hbs"
+    "modules/midi-qol-editor/templates/editorSection.hbs",
+    "modules/midi-qol-editor/templates/recipeReview.hbs"
   ]);
   registerRunRecord();
   registerCardContributors();
   registerRuleChoices();
   registerEntryEditorControls();
   registerItemAutomationSection();
-  (globalThis as unknown as { MidiQOL: { apps: { EntryEditor?: unknown } } }).MidiQOL.apps.EntryEditor = EntryEditor;
+  registerRecipeLibrary();
+  const apps = (globalThis as unknown as { MidiQOL: { apps: { EntryEditor?: unknown, Recipes?: unknown } } }).MidiQOL.apps;
+  apps.EntryEditor = EntryEditor;
+  apps.Recipes = recipesApi;
 }

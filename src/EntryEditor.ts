@@ -4,17 +4,18 @@ import { addWorldTerm, askTermWords, termName } from "./midi.js";
 import { storedWhoName } from "./midi.js";
 import type { Entry, EntryAction, EntryWho } from "./midi.js";
 import { recipe } from "./midi.js";
+import { chooseAndAttach, confirmDetach, makeRecipeMine, recipeOfRule, recipeSourcesDialog, recipeStatusDialog, recipesBarContext, updateRecipe } from "./recipeItems.js";
 import { cardFieldName } from "./entryEditorFields.js";
 import { ConditionBuilder } from "./midi.js";
 import { adoptOverlay, overlayNoteFor, type OverlayMode, setOverlayChange, setOverlayOpener, writeOverlayFrom } from "./midi.js";
 import { optionList } from "./midi.js";
 import { addKindDefs, effectPresetDefs } from "./cardServices.js";
 import { effectAction, mainBranch, type NewEffect, onUseString, NEW_KINDS, newActivityData, type NewKind, BRANCH_EVENT, branchEntryId, isBranchEntry, partFormula, type ActivityBranch } from "./activityCard.js";
-import { entryRoot, type EntryDocument, type View, VIEWS, type OverlayShow, OVERLAY_SHOWS, effectSummary, canEditEntries, isActivity, entriesOfDocument, entryHomeOf, EditorState } from "./entryEditorState.js";
+import { entryRoot, type EntryDocument, type Draft, type View, VIEWS, type OverlayShow, OVERLAY_SHOWS, effectSummary, canEditEntries, isActivity, entriesOfDocument, entryHomeOf, EditorState } from "./entryEditorState.js";
 import { load, homeOf, relabelActivities, dirty, syncGroups, homeKind, subject, goHome, draftOf, problemsOf, editedItem, entryForSave } from "./entryEditorHomes.js";
 import { resolveOverlay, showOverlay, overlayWorking, itemOverlayContext, overlayEditable, overlayContext } from "./entryEditorOverlay.js";
 import { paneWords, sentences, viewContext, behaviourContext, automations, overtimeShown, onUseShown } from "./entryEditorView.js";
-import { effectEditorContext, readChanges, settingsContext, settingsFields, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, addAreaRule, convertFirstForm, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
+import { effectEditorContext, readChanges, settingsContext, settingsFields, settingPath, readSettings, activitySource, cardUpdate, activityNow, targetingUpdates, saveConverted, cardContext, weaponUpdates, addAreaRule, convertFirstForm, homeChoiceRows, homeChoicesFromFields, areaUpdates, basicsUpdatesOf, createNewEffects, readCard } from "./entryEditorCard.js";
 import { editorSections } from "./midi.js";
 import { CHANGE_OFFERS } from "./useChangeOffers.js";
 import { readSections, saveSections, sectionContext, sectionProblems, sectionView, SECTION_PART, SECTION_TEMPLATE } from "./entryEditorSections.js";
@@ -129,6 +130,12 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       nameTrigger: EntryEditor.#onNameTrigger,
       nameActions: EntryEditor.#onNameActions,
       adoptOverlay: EntryEditor.#onAdoptOverlay,
+      attachRecipe: EntryEditor.#onRecipe,
+      updateRecipe: EntryEditor.#onRecipe,
+      detachRecipe: EntryEditor.#onRecipe,
+      makeRecipeMine: EntryEditor.#onRecipe,
+      recipeStatus: EntryEditor.#onRecipe,
+      recipeSources: EntryEditor.#onRecipe,
       openItemOverlay: EntryEditor.#onOpenItemOverlay,
       showRecipes: EntryEditor.#onShowRecipes,
       toggleCard: EntryEditor.#onToggleCard,
@@ -317,6 +324,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         first: this.ed.selected === 0, last: this.ed.selected >= home.drafts.length - 1 } : undefined,
       overlay: this.ed.view === "sentence" ? await overlayContext(this.ed) : undefined,
       itemOverlay: this.ed.view === "sentence" ? itemOverlayContext(this.ed) : undefined,
+      recipesBar: this.ed.view === "sentence" && !this.ed.overlay ? await recipesBarContext(this.ed.root) : undefined,
       addWhat: this.ed.root ? { open: this.ed.addWhatOpen, kinds: [...NEW_KINDS.map(k => ({ value: k,
         label: i18n(`midi-qol.EntryEditor.AddWhat.${k}`), hint: i18n(`midi-qol.EntryEditor.AddWhat.${k}Hint`) })),
         ...(this.ed.addWhatOpen ? addKindDefs(this.ed.root).map(def => ({ value: `x:${def.id}`, label: i18n(def.label), hint: def.hint ? i18n(def.hint) : "" })) : [])] } : undefined,
@@ -391,11 +399,40 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.render();
   }
 
+  /** The recipe a rule of the home being edited belongs to (its name), if any */
+  #recipeOf(draft: Draft | undefined): string | undefined {
+    const home = this.ed.homes[this.ed.at];
+    return draft && home ? recipeOfRule(this.ed.root, home.kind, (home.document as { id?: string | null }).id ?? "", draft.entry.id) : undefined;
+  }
+
   /** The same view on the item again: its overlay came, went or became its own */
   async #reopen() {
     const item = this.ed.root;
     await this.close({ discard: true } as Parameters<EntryEditor["close"]>[0]);
     if (item) void new EntryEditor(item as unknown as ConstructorParameters<typeof EntryEditor>[0], { view: "sentence" }).render({ force: true });
+  }
+
+  /** The recipes bar: a recipe attached, updated, detached or made the item's own (written at once, then the view read again) */
+  static async #onRecipe(this: EntryEditor, _event: Event, target: HTMLElement) {
+    const item = this.ed.root;
+    const action = target.dataset.action;
+    if (!(item instanceof Item)) return;
+    if (action === "recipeStatus") return void recipeStatusDialog();
+    if (action === "recipeSources") return void recipeSourcesDialog().then(() => this.render());
+    // What it writes would be lost under, or lose, what is not yet saved here
+    if (dirty(this.ed)) return void ui.notifications?.warn(i18n("midi-qol-editor.Recipes.Bar.SaveFirst"));
+    const attachment = target.dataset.attachment ?? "";
+    let done = false;
+    if (action === "attachRecipe") done = !!await chooseAndAttach(item);
+    else if (action === "updateRecipe") done = await updateRecipe(item, attachment);
+    else if (action === "detachRecipe") done = await confirmDetach(item, attachment);
+    else if (action === "makeRecipeMine") {
+      const name = target.closest(".midi-qol-view-recipe")?.querySelector("strong")?.textContent ?? attachment;
+      const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: i18n("midi-qol-editor.Recipes.Bar.MakeMine") },
+        content: `<p>${foundry.utils.escapeHTML(game.i18n?.format("midi-qol-editor.Recipes.Bar.MakeMineConfirm", { recipe: name, item: item.name ?? "" }) ?? "")}</p>` });
+      done = !!ok && await makeRecipeMine(item, attachment);
+    }
+    if (done) await this.#reopen();
   }
 
   static async #onAdoptOverlay(this: EntryEditor) {
@@ -697,10 +734,15 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (settingsPane && settingsHome?.settings) {
       const values = settingsHome.settings.values;
       // Shown: the owner's choices over each setting's default (what applies until one is chosen); only choices are kept
-      const defaults = Object.fromEntries(settingsFields(settingsHome).filter(f => f.default !== undefined).map(f => [f.key, f.default]));
+      // A scope's field is read and kept under its scope (`<scope>.<key>`)
+      const shown = () => {
+        const all = foundry.utils.deepClone(values);
+        for (const f of settingsFields(settingsHome)) if (f.default !== undefined && foundry.utils.getProperty(all, settingPath(f)) === undefined) foundry.utils.setProperty(all, settingPath(f), f.default);
+        return all;
+      };
       mountEntries(settingsPane, { single: true, home: "item", get: () => [], set: async () => undefined,
-        settings: { fields: configSchema(settingsHome.document as Item.Implementation), values: () => ({ ...defaults, ...values }),
-          save: async (key: string, value: unknown) => { if (value === undefined) delete values[key]; else values[key] = value; } } });
+        settings: { fields: configSchema(settingsHome.document as Item.Implementation), values: shown,
+          save: async (key: string, value: unknown) => { if (value === undefined) foundry.utils.deleteProperty(values, key); else foundry.utils.setProperty(values, key, value); } } });
     }
     const name = this.ed.focus;
     this.ed.focus = undefined;
@@ -726,12 +768,23 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         activities: [...(item?.system.activities ?? [])].map((a: { id: string, name?: string }) => ({ id: a.id, name: a.name })),
         effects: (item?.effects.contents ?? []).map(e => ({ id: e.id ?? "", name: e.name })),
         actor, conditionParent: actor ?? item ?? null,
+        // The item's other rules, whichever home keeps them: this rule may name their choices
+        otherRules: () => this.ed.homes.flatMap(home => home.drafts).filter(d => d !== draft).map(d => entryForSave(d)),
         focus: name ? paneFocus(name) : undefined,
         // Its folds and the keys being added, kept while the rule is the one shown
         view: this.#paneViews.get(draft) ?? this.#paneViews.set(draft, {}).get(draft),
         // The side pane's outline with the editor's own controls (a branch's, in the activity card, stays as it is)
         arranged: pane.closest(".midi-qol-view-pane") ? root => arrangeInspector(root, editedItem(this.ed) ?? null) : undefined
       });
+      // A recipe's rule is read here, not changed: its form is shown and takes no input
+      const recipeName = this.#recipeOf(draft);
+      if (recipeName) {
+        pane.inert = true;
+        const notice = document.createElement("p");
+        notice.className = "midi-qol-entry-rule-notice midi-qol-entry-recipe-readonly";
+        notice.textContent = game.i18n?.format("midi-qol-editor.Recipes.Rule.ReadOnly", { recipe: recipeName }) ?? "";
+        pane.before(notice);
+      }
       if (name && paneFocus(name)) return;
     }
     if (!name) return;
@@ -848,6 +901,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       this.ed.selected = Number(target.dataset.index);
     }
     if (!this.ed.drafts[this.ed.selected]) return;
+    if (this.#recipeOf(this.ed.drafts[this.ed.selected])) return;
     this.ed.picker = undefined;
     this.ed.drafts.splice(this.ed.selected, 1);
     this.ed.expanded = false;

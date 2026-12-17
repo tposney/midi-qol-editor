@@ -160,6 +160,20 @@
             </div>
         </div>
         {{/if}}
+        {{#if enchant}}
+        <div class="form-group">
+            <label>{{localize "midi-qol.EntryEditor.Activity.EnchantItemField"}}</label>
+            <div class="form-fields">
+                <input type="text" name="card.enchantItem" value="{{enchant.item}}" list="midi-qol-enchant-owned-{{home}}">
+                <datalist id="midi-qol-enchant-owned-{{home}}">{{#each enchant.owned}}<option value="{{value}}">{{label}}</option>{{/each}}</datalist>
+            </div>
+            <p class="hint">{{localize "midi-qol.Entries.Field.enchantItemHint"}}</p>
+        </div>
+        <div class="form-group">
+            <label>{{localize "midi-qol.EntryEditor.Activity.EnchantTypeField"}}</label>
+            <div class="form-fields"><select name="card.enchantType">{{#each enchant.types}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></div>
+        </div>
+        {{/if}}
         {{#if empty}}<p class="hint">{{localize "midi-qol.EntryEditor.Activity.NotHere"}}</p>{{/if}}
         {{#each effects}}
         <div class="form-group">

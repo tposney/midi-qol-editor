@@ -175,7 +175,7 @@
 /* Foundry's .scrollable pulls a column 15px into the next (margin-right -15px): each zone keeps to its own space */
 .midi-qol-entry-editor .midi-qol-view-body > .scrollable { margin-right: 0; padding-right: 6px; }
 /* Three zones: the outline, the reading column (its width never changes), the inspector (always there) */
-.midi-qol-entry-editor .midi-qol-view-pane { flex: 0 0 380px; min-width: 0; min-height: 0; overflow-y: auto; border-left: 1px solid var(--color-border-light-2, #999); padding-left: 8px; }
+.midi-qol-entry-editor .midi-qol-view-pane { flex: 0 0 clamp(24rem, 38%, 40rem); min-width: 0; min-height: 0; overflow-y: auto; border-left: 1px solid var(--color-border-light-2, #999); padding-left: 8px; }
 .midi-qol-entry-editor .midi-qol-view-outline { flex: 0 0 170px; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--color-border-light-2, #999); padding-right: 6px; font-size: var(--font-size-12); }
 .midi-qol-entry-editor .midi-qol-view-outline-section { display: flex; flex-direction: column; gap: 1px; }
 .midi-qol-entry-editor .midi-qol-view-outline a { display: flex; justify-content: space-between; gap: 6px; padding: 1px 4px; border-radius: 3px; cursor: pointer; }
@@ -186,6 +186,8 @@
 .midi-qol-entry-editor .midi-qol-view-unsaved { align-self: center; font-size: var(--font-size-12); color: var(--color-level-warning, #b67500); }
 .midi-qol-entry-editor .midi-qol-view-unsaved i { font-size: 0.6em; vertical-align: middle; }
 .midi-qol-entry-editor .midi-qol-view-opened { outline: 2px solid var(--color-warm-2, #c9593f); outline-offset: 2px; }
+/* The inspector's buttons at the size of the outline's inputs beside them */
+.midi-qol-entry-editor .midi-qol-view-pane button:not(.unbutton):not(.control-button) { min-height: 0; height: 1.75rem; line-height: 1.75rem; padding: 0 8px; font-size: var(--font-size-14); }
 /* The inspector's steps: a rule's form in the order its sentence reads */
 .midi-qol-entry-editor .midi-qol-insp-step { border: 1px solid var(--color-border-light-2, #999); border-radius: 4px; margin-bottom: 6px; }
 .midi-qol-entry-editor .midi-qol-insp-step > summary { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; cursor: pointer; }
@@ -197,7 +199,13 @@
 .midi-qol-entry-editor .midi-qol-insp-flat { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .midi-qol-entry-editor .midi-qol-insp-flat > legend { display: none; }
 /* The condition as builder rows; midi's field kept for its builder and code buttons */
-.midi-qol-entry-editor .midi-qol-insp-condition { flex-direction: column; align-items: stretch; }
+.midi-qol-entry-editor .midi-qol-insp-condition { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 4px; }
+.midi-qol-entry-editor .midi-qol-insp-condition > .midi-qol-condition-rows { flex: 1 1 100%; min-width: 0; }
+/* A condition's row takes the pane's width: its key above it, as a key holding a block */
+.midi-qol-entry-editor .midi-qol-view-pane .midi-qol-outline-row:has(> .midi-qol-outline-value > .midi-qol-insp-condition) { grid-template-columns: minmax(0, 1fr) 1.5rem; }
+.midi-qol-entry-editor .midi-qol-view-pane .midi-qol-outline-row:has(> .midi-qol-outline-value > .midi-qol-insp-condition) > .midi-qol-outline-key { grid-column: 1; grid-row: 1; }
+.midi-qol-entry-editor .midi-qol-view-pane .midi-qol-outline-row:has(> .midi-qol-outline-value > .midi-qol-insp-condition) > .midi-qol-outline-unset { grid-column: 2; grid-row: 1; }
+.midi-qol-entry-editor .midi-qol-view-pane .midi-qol-outline-row:has(> .midi-qol-outline-value > .midi-qol-insp-condition) > .midi-qol-outline-value { grid-column: 1 / -1; grid-row: 2; }
 .midi-qol-entry-editor .midi-qol-insp-condition .form-fields { flex-wrap: wrap; justify-content: flex-end; }
 .midi-qol-entry-editor .midi-qol-insp-condition .midi-qol-condition-rows { flex: 1 1 100%; min-width: 0; }
 /* An action in its Do step: the step frames it */
@@ -261,3 +269,21 @@
 .midi-qol-card-sometimes button { flex: 0 0 auto; width: auto; min-height: 0; line-height: 1.8; font-size: var(--font-size-12); }
 .midi-qol-entry-editor .midi-qol-view-toggle { flex: 0 0 auto; width: 20px; min-height: 0; height: 20px; padding: 0; margin-right: 4px; border: none; background: none; }
 .midi-qol-entry-editor .midi-qol-view-summary { cursor: pointer; opacity: 0.85; font-size: var(--font-size-13); }
+
+/* Recipes: the item view's bar, a recipe's rule, and the attach review */
+.midi-qol-entry-editor .midi-qol-view-recipes-bar { margin: 4px 0; padding: 3px 6px; border: 1px solid var(--color-border-light-2, #999); border-radius: 4px; }
+.midi-qol-entry-editor .midi-qol-view-recipes-head, .midi-qol-entry-editor .midi-qol-view-recipe { display: flex; align-items: center; gap: 6px; }
+.midi-qol-entry-editor .midi-qol-view-recipe { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--color-border-light-2, #999); }
+.midi-qol-entry-editor .midi-qol-view-recipes-bar .midi-qol-view-overlay-name { flex: 1 1 auto; }
+.midi-qol-entry-editor .midi-qol-view-recipes-bar button { flex: 0 0 auto; width: auto; }
+.midi-qol-entry-editor .midi-qol-entry-recipe-of { font-size: var(--font-size-12); opacity: 0.8; }
+.midi-qol-entry-editor .midi-qol-entry-recipe-readonly { margin: 4px 0; font-style: italic; }
+.midi-qol-recipe-review .midi-qol-recipe-rule, .midi-qol-recipe-review .midi-qol-recipe-part { margin: 2px 0; }
+.midi-qol-recipe-review .midi-qol-recipe-blocked { color: var(--color-level-error, #c00); }
+.midi-qol-recipe-review .midi-qol-recipe-change { display: block; }
+.midi-qol-recipe-review .midi-qol-recipe-choices { display: flex; flex-direction: column; gap: 4px; max-height: 24rem; min-height: 0; }
+.midi-qol-recipe-review .midi-qol-recipe-choice { display: flex; align-items: flex-start; gap: 6px; }
+.midi-qol-recipe-review .midi-qol-recipe-choice.blocked { opacity: 0.6; }
+.midi-qol-recipe-review .midi-qol-recipe-status { width: 100%; }
+.midi-qol-recipe-review .midi-qol-recipe-group { margin: 6px 0 2px; border-bottom: 1px solid var(--color-border-light-2, #999); }
+.midi-qol-recipe-review .midi-qol-recipe-status input[type="number"] { width: 5rem; }

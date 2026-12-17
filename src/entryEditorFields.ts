@@ -18,6 +18,7 @@ export function chipFields(fields: Record<string, unknown>, field: string): Reco
   if (field === "dc") return fields.save ? { save: fields.save } : { check: fields.check };
   if (field === "check") return { check: fields.check };
   if (field === "healing") return { healing: fields.healing };
+  if (field === "enchant") return { enchant: fields.enchant };
   const part = /^part\.(\d+)$/.exec(field);
   if (part) {
     const row = (fields.parts as { i: number }[] | undefined)?.find(p => p.i === Number(part[1]));

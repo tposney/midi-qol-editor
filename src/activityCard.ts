@@ -359,7 +359,7 @@ function activityCardOf(data: ActivityData, t: CardText): ActivityCardModel {
       // "*": any of the user's it may enchant, by the type it allows
       const named = own.includes("*") ? allowed : own.map(pretty).join("/");
       return {
-        when: [{ kind: "none", text: named ? t.say("Activity.EnchantsOwn", { item: named }) : t.say("Activity.Enchants", { what: allowed || t.say("Activity.AnItem") }) }],
+        when: [{ kind: "none", text: named ? t.say("Activity.EnchantsOwn", { item: named }) : t.say("Activity.Enchants", { what: allowed || t.say("Activity.AnItem") }), field: "enchant" }],
         branches: [{ branch: "each", builtIn: effects(data, t, () => true) }]
       };
     }
@@ -412,6 +412,9 @@ export interface CardEdits {
   /** A part's formula and its damage types (several: the roller chooses one, as dnd5e's sheet sets them) */
   parts?: { formula: string, types: string[], scaling?: { mode: string, number: number | null } }[];
   healing?: { formula: string, types: string[] };
+  /** An enchant activity: its user's item it enchants (identifier or name; several; "*"), and the item type it may enchant */
+  enchantItem?: string;
+  enchantType?: string;
   effectsOnSave?: Record<string, boolean>;
 }
 
@@ -449,6 +452,8 @@ export function activityUpdate(data: ActivityData, edits: CardEdits): Record<str
     if (!same(edits.healing.types, data.healing.types ?? [])) healing = { ...healing, types: edits.healing.types };
     if (!same(healing, data.healing)) update.healing = healing;
   }
+  if (edits.enchantItem !== undefined && edits.enchantItem !== (data.midiProperties?.enchantItem ?? "")) update["midiProperties.enchantItem"] = edits.enchantItem;
+  if (edits.enchantType !== undefined && edits.enchantType !== (data.restrictions?.type ?? "")) update["restrictions.type"] = edits.enchantType;
   const list = activityEffects(data, edits);
   if (!same(list, data.effects ?? [])) update.effects = list;
   if (edits.trigger) Object.assign(update, triggerUpdate(data.midiProperties, edits.trigger));

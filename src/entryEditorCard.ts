@@ -51,6 +51,9 @@ export function settingsFields(h: Home): ConfigField[] {
   catch { return []; }
 }
 
+/** Where a setting's value is kept among the item's: under its scope when it has one */
+export const settingPath = (f: ConfigField): string => f.scope ? `${f.scope}.${f.key}` : f.key;
+
 /** The settings section: each field with the owner's value; `author`: also the fields as JSON (the form view) */
 export function settingsContext(ed: EditorState, h: Home, author: boolean) {
   if (!h.settings) return undefined;
@@ -58,8 +61,8 @@ export function settingsContext(ed: EditorState, h: Home, author: boolean) {
   if (!fields.length && !author) return undefined;
   return {
     fields: fields.map(f => {
-      const value = h.settings!.values[f.key] ?? f.default;
-      return { ...f, name: `cfg.${f.key}`, value, checked: !!value, isSelect: f.type === "select", isCheckbox: f.type === "checkbox", isNumber: f.type === "number",
+      const value = foundry.utils.getProperty(h.settings!.values, settingPath(f)) ?? f.default;
+      return { ...f, name: `cfg.${settingPath(f)}`, value, checked: !!value, isSelect: f.type === "select", isCheckbox: f.type === "checkbox", isNumber: f.type === "number",
         options: configOptions(f).map(o => ({ ...o, selected: o.value === String(value ?? "") })) };
     }),
     ...(author ? { spec: h.settings.spec, problem: h.settings.problem } : {})
@@ -355,6 +358,21 @@ export function openFields(ed: EditorState, h: Home, data: ActivityData) {
 }
 
 /** The open card's fields: what can be edited here (the rest on the activity's sheet) */
+/** An enchant activity's item: its user's item named (placed when used), and the item type it may enchant */
+function enchantFields(ed: EditorState, data: ActivityData) {
+  const allowed = data.restrictions?.type ?? "";
+  const enchantable = Object.entries(CONFIG.Item.dataModels as Record<string, { metadata?: { enchantable?: boolean } }>).filter(([, model]) => model.metadata?.enchantable).map(([type]) => type);
+  const labels = CONFIG.Item.typeLabels as Record<string, string>;
+  const owned = [...(editedItem(ed)?.actor?.items ?? [])] as { name?: string, type?: string, system?: { identifier?: string } }[];
+  return {
+    item: data.midiProperties?.enchantItem ?? "",
+    types: [{ value: "", label: i18n("midi-qol.EntryEditor.Activity.EnchantAnyType"), selected: !allowed },
+      ...enchantable.map(type => ({ value: type, label: i18n(labels[type] ?? type), selected: allowed === type }))],
+    // The owner's items it may enchant, offered by identifier
+    owned: owned.filter(i => i.system?.identifier && enchantable.includes(i.type ?? "") && (!allowed || i.type === allowed)).map(i => ({ value: i.system!.identifier, label: i.name ?? "" }))
+  };
+}
+
 export function cardFields(ed: EditorState, h: Home, data: ActivityData) {
   const abilities = Object.entries(CONFIG.DND5E.abilities as Record<string, { label?: string }>).map(([id, a]) => ({ id, label: a.label ?? id }));
   // dnd5e's lists as midi's entryOptions gives them (modules' types included)
@@ -432,6 +450,7 @@ export function cardFields(ed: EditorState, h: Home, data: ActivityData) {
         number: part.scaling?.number ?? 1, on: !!part.scaling?.mode
       } })) : undefined,
     healing: data.healing ? { formula: partFormula(data.healing), types: healingTypes.map(t => option(t.id, t.label, (data.healing!.types ?? []).includes(t.id))) } : undefined,
+    enchant: data.type === "enchant" ? enchantFields(ed, data) : undefined,
     // With what the effect does, as its own block says it, and that block's edit button
     effects: (data.effects ?? []).map(e => {
       const effect = editedItem(ed)?.effects.get(e._id);
@@ -789,7 +808,7 @@ export function readCard(ed: EditorState, data: Record<string, unknown>) {
         draft.entry.id = moved.id;
         draft.entry.on = moved.on;
       }
-      Object.assign(h.card, { saveAbility: undefined, checkAbility: undefined, dcCalculation: undefined, dcFormula: undefined, onSave: undefined, parts: undefined, healing: undefined, effectsOnSave: undefined, attackType: undefined, attackClass: undefined });
+      Object.assign(h.card, { saveAbility: undefined, checkAbility: undefined, dcCalculation: undefined, dcFormula: undefined, onSave: undefined, parts: undefined, healing: undefined, enchantItem: undefined, enchantType: undefined, effectsOnSave: undefined, attackType: undefined, attackClass: undefined });
       return;
     }
   }
@@ -807,6 +826,8 @@ export function readCard(ed: EditorState, data: Record<string, unknown>) {
   }));
   if (parts.length) edits.parts = parts;
   if (now.healing && "card.healing.formula" in data) edits.healing = { formula: String(data["card.healing.formula"] ?? ""), types: typesOf("card.healing.types", now.healing.types) };
+  if ("card.enchantItem" in data) edits.enchantItem = String(data["card.enchantItem"] ?? "").trim();
+  if ("card.enchantType" in data) edits.enchantType = String(data["card.enchantType"] ?? "");
   const onSave: Record<string, boolean> = {};
   for (const e of now.effects ?? []) if (`card.effect.${e._id}` in data) onSave[e._id] = !!data[`card.effect.${e._id}`];
   if (Object.keys(onSave).length) edits.effectsOnSave = { ...edits.effectsOnSave, ...onSave };
