@@ -39,7 +39,6 @@
   "styles": [
     "styles/editor.css"
   ],
-  "license": "LICENSE",
   "languages": [
     {
       "lang": "en",
@@ -51,5 +50,12 @@
       "name": "Français",
       "path": "lang/fr.json"
     }
-  ]
+  ],
+  "url": "https://github.com/tposney/midi-qol-editor",
+  "bugs": "https://github.com/tposney/midi-qol-editor/issues",
+  "readme": "https://github.com/tposney/midi-qol-editor/blob/main/README.md",
+  "changelog": "https://github.com/tposney/midi-qol-editor/blob/main/CHANGELOG.md",
+  "license": "LICENSE",
+  "manifest": "https://github.com/tposney/midi-qol-editor/releases/download/latest-next-beta/module.json",
+  "download": "https://github.com/tposney/midi-qol-editor/releases/download/v{{version}}/midi-qol-editor-v{{version}}.zip"
 }

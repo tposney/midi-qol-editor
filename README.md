@@ -15,8 +15,12 @@ are ordinary rules: a world without the module runs them, and shows and edits th
 
 ## Installing
 
-Install by the manifest of its release on [GitHub](https://github.com/tposney/midi-qol-editor/releases), the release
-made with your Midi QOL version.
+In Foundry, *Install Module* and paste the manifest URL:
+
+    https://github.com/tposney/midi-qol-editor/releases/download/latest-next-beta/module.json
+
+It is published on the same beta line as midi-qol 14.20 (`latest-next-beta`): Foundry offers its later releases to
+those who installed from this URL. Install it with the Midi QOL it was released with: the editor uses Midi QOL's internals.
 
 ## What it supplies
 
@@ -82,6 +86,15 @@ npm test           # unit tests: the activity card, the behaviour model, recipes
 ```
 
 Its Quench tests are in midi-qol-tests-next (`itEditor`: skipped when this module is not active; recipes in batch 227).
+
+
+## Releasing
+
+As midi-qol: raise `version` in `package.json` (and `module.json`'s), add the changelog entry, then
+`npm run release` (writes `package/module.json` and `package/midi-qol-editor-v<version>.zip`), commit `package/`, and
+`npm run tag`. The tag starts `.github/workflows/release.yml`: the GitHub release for the version and the
+`latest-next-beta` manifest. A line that isn't a beta is also published to foundryvtt.com (the `foundry`
+environment's `FOUNDRY_API_TOKEN`).
 
 ## Licence
 
