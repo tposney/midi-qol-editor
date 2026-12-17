@@ -366,6 +366,22 @@ export async function chooseAndAttach(item: Item.Implementation): Promise<string
   return choices ? attachRecipe(item, uuid, choices) : undefined;
 }
 
+/**
+ * A recipe item dropped on the item (its view): reviewed and attached; one that can't apply says why.
+ * @param host the activity or effect it was dropped on, taken when the recipe attaches to one of that kind
+ * @returns the attachment's id; undefined when it is no recipe, can't apply or the review was closed
+ */
+export async function attachDropped(item: Item.Implementation, uuid: string, host?: { kind: string, id: string }): Promise<string | undefined> {
+  const data = await recipeData(uuid);
+  const flag = data ? recipeFlag(data) : undefined;
+  if (!data || !flag || uuid === item.uuid || !canEditEntries(item)) return undefined;
+  const reason = recipeBlocked(item, { uuid, name: String(data.name ?? flag.id), flag, fields: recipeFields(data), source: "", sourceLabel: "", folder: "" });
+  if (reason) { ui.notifications?.warn(`${String(data.name ?? flag.id)}: ${reason}`); return undefined; }
+  const onHost = host && host.kind === flag.attach && hostCandidates(item, flag).some(option => option.value === host.id) ? host.id : undefined;
+  const choices = await reviewRecipe(item, uuid, onHost ? { host: onHost } : {});
+  return choices ? attachRecipe(item, uuid, choices) : undefined;
+}
+
 /** Detach, asked first; brought parts the creator edited are kept unless ticked */
 export async function confirmDetach(item: Item.Implementation, attachment: string): Promise<boolean> {
   const rec = recipeRecords(stored(item))[attachment];
@@ -422,6 +438,6 @@ export function recipeOfRule(item: Item.Implementation | undefined, home: EntryH
 }
 
 /** What other code (and the tests) call: MidiQOL.apps.Recipes */
-export const recipesApi = { library: libraryRecipes, blocked: recipeBlocked, review: reviewRecipe, attach: attachRecipe, chooseAndAttach, detach: detachRecipe, confirmDetach,
-  update: updateRecipe, makeMine: makeRecipeMine, status: recipeStatus, statusDialog: recipeStatusDialog,
+export const recipesApi = { library: libraryRecipes, blocked: recipeBlocked, slotCandidates, hostCandidates, review: reviewRecipe, attach: attachRecipe, chooseAndAttach, detach: detachRecipe, confirmDetach,
+  attachDropped, update: updateRecipe, makeMine: makeRecipeMine, status: recipeStatus, statusDialog: recipeStatusDialog,
   sources: recipeSources, setSources: setRecipeSources, sourcesDialog: recipeSourcesDialog };

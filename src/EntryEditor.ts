@@ -4,7 +4,7 @@ import { addWorldTerm, askTermWords, termName } from "./midi.js";
 import { storedWhoName } from "./midi.js";
 import type { Entry, EntryAction, EntryWho } from "./midi.js";
 import { recipe } from "./midi.js";
-import { chooseAndAttach, confirmDetach, makeRecipeMine, recipeOfRule, recipeSourcesDialog, recipeStatusDialog, recipesBarContext, updateRecipe } from "./recipeItems.js";
+import { attachDropped, chooseAndAttach, confirmDetach, makeRecipeMine, recipeOfRule, recipeSourcesDialog, recipeStatusDialog, recipesBarContext, updateRecipe } from "./recipeItems.js";
 import { cardFieldName } from "./entryEditorFields.js";
 import { ConditionBuilder } from "./midi.js";
 import { adoptOverlay, overlayNoteFor, type OverlayMode, setOverlayChange, setOverlayOpener, writeOverlayFrom } from "./midi.js";
@@ -412,6 +412,18 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (item) void new EntryEditor(item as unknown as ConstructorParameters<typeof EntryEditor>[0], { view: "sentence" }).render({ force: true });
   }
 
+  async #onDropRecipe(event: DragEvent) {
+    const item = this.ed.root;
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event) as { type?: string, uuid?: string };
+    if (!(item instanceof Item) || data.type !== "Item" || !data.uuid || this.ed.overlay) return;
+    const dropped = await fromUuid(data.uuid).catch(() => null);
+    if (!(dropped instanceof Item) || !(dropped.flags as Record<string, { recipe?: unknown } | undefined>)[MODULE_ID]?.recipe) return;
+    if (dirty(this.ed)) return void ui.notifications?.warn(i18n("midi-qol-editor.Recipes.Bar.SaveFirst"));
+    const home = this.ed.homes[Number((event.target as HTMLElement | null)?.closest<HTMLElement>("[data-home]")?.dataset.home ?? -1)];
+    const host = home && home.kind !== "item" ? { kind: home.kind, id: (home.document as { id?: string | null }).id ?? "" } : undefined;
+    if (await attachDropped(item, data.uuid, host)) await this.#reopen();
+  }
+
   /** The recipes bar: a recipe attached, updated, detached or made the item's own (written at once, then the view read again) */
   static async #onRecipe(this: EntryEditor, _event: Event, target: HTMLElement) {
     const item = this.ed.root;
@@ -702,6 +714,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
 
   async _onRender(context: object, options: object) {
     await super._onRender(context, options);
+    // A recipe item dropped anywhere on the view is attached (on an activity's or effect's block: to that one)
+    new foundry.applications.ux.DragDrop.implementation({ dropSelector: ".midi-qol-entry-editor-root", callbacks: { drop: event => void this.#onDropRecipe(event) } }).bind(this.element);
     // An item's editor: back to its sheet, in the editor's place
     if (this.#sheet() && canEditEntries(this.ed.root ?? this.#opened)) headerSwitch(this, "fa-solid fa-file-lines", "midi-qol.EntryEditor.ToSheet", () => void this.#toSheet());
     // Panes are drawn after the editor's own part: into their place in the item view
