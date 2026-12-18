@@ -20,10 +20,10 @@ describe.skipIf(!hasContent)("the behaviour model", () => {
     expect(classify(entry({ on: "turnStart" }), "effect")).toEqual({ kind: "trigger" });
     expect(classify(entry({ on: "action" }), "effect")).toEqual({ kind: "button" });
     expect(classify(entry({ on: "cover" }), "effect")).toEqual({ kind: "statement" });
-    expect(classify(entry({ on: "roll.preResult", who: { is: "owner" }, offer: "ask" }), "item")).toEqual({ kind: "bonus" });
-    expect(classify(entry({ on: "hit", who: { is: "owner" }, offer: "reaction" }), "item")).toEqual({ kind: "reaction" });
-    expect(classify(entry({ on: "use.configure", who: { is: "owner" }, offer: "casting" }), "item")).toEqual({ kind: "option", step: "use.configure" });
-    expect(classify(entry({ on: "use.hit", who: { is: "owner" }, offer: "ask" }), "item")).toEqual({ kind: "trigger", step: "use.hit" });
+    expect(classify(entry({ on: "roll.preResult", who: { is: "self" }, offer: "ask" }), "item")).toEqual({ kind: "bonus" });
+    expect(classify(entry({ on: "hit", who: { is: "self" }, offer: "reaction" }), "item")).toEqual({ kind: "reaction" });
+    expect(classify(entry({ on: "use.configure", who: { is: "self" }, offer: "casting" }), "item")).toEqual({ kind: "option", step: "use.configure" });
+    expect(classify(entry({ on: "use.hit", who: { is: "self" }, offer: "ask" }), "item")).toEqual({ kind: "trigger", step: "use.hit" });
     expect(classify(entry({ on: "use.hit" }), "item")).toEqual({ kind: "step", step: "use.hit" });
   });
 

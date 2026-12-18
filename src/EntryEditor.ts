@@ -811,7 +811,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
         // Its folds and the keys being added, kept while the rule is the one shown
         view: this.#paneViews.get(draft) ?? this.#paneViews.set(draft, {}).get(draft),
         // The side pane's outline with the editor's own controls (a branch's, in the activity card, stays as it is)
-        arranged: pane.closest(".midi-qol-view-pane") ? root => arrangeInspector(root, editedItem(this.ed) ?? null) : undefined
+        arranged: pane.closest(".midi-qol-view-pane") ? root => arrangeInspector(root, editedItem(this.ed) ?? null,
+          [entryForSave(draft).on ?? []].flat().filter((on): on is string => typeof on === "string")) : undefined
       });
       // A recipe's rule is read here, not changed: its form is shown and takes no input
       const recipeName = this.#recipeOf(draft);
@@ -976,7 +977,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (!item || !change) return;
     const write = async (value: string) => { await setOverlayChange(item, index, value); showOverlay(this.ed, this.ed.overlay?.show ?? "result"); this.render(); };
     if (/(ConditionText|[cC]ondition)$/.test(change.key)) {
-      new ConditionBuilder({ value: String(change.value ?? ""), label: item.name ?? "", parent: item, onSubmit: value => void write(value) }).render({ force: true });
+      new ConditionBuilder({ value: String(change.value ?? ""), label: item.name ?? "", parent: item, scope: ["activity"], onSubmit: value => void write(value) }).render({ force: true });
       return;
     }
     const input = foundry.applications.fields.createTextInput({ name: "value", value: String(change.value ?? "") });
@@ -1004,7 +1005,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     if (!activity) return;
     const item = editedItem(this.ed);
     new ConditionBuilder({
-      value: activity.useConditionText ?? "", label: activity.name ?? item?.name ?? "", parent: item?.parent instanceof Actor ? item.parent : item ?? null,
+      value: activity.useConditionText ?? "", label: activity.name ?? item?.name ?? "", parent: item?.parent instanceof Actor ? item.parent : item ?? null, scope: ["activity"],
       onSubmit: (value: string) => { void activity.update({ useConditionText: value }).then(() => this.render()); }
     }).render({ force: true });
   }
@@ -1312,7 +1313,7 @@ export function rollBonusEntry(activityId: string, offer: RollBonusOffer, id: st
   const bonus = offer.effect === "add" ? { kind: "add", formula: offer.formula || "1d4" } as const
     : offer.effect === "reroll" ? { kind: "reroll", keep: "higher" } as const : { kind: "mode", mode: "advantage" } as const;
   const filter = offer.for === "allies" ? "near.isAlly" : offer.for === "enemies" ? "!near.isAlly" : undefined;
-  const who: EntryWho = offer.for === "self" ? { is: "owner" } : { is: "near", within: offer.range || 30, of: "bearer", ...(filter ? { filter } : {}) };
+  const who: EntryWho = offer.for === "self" ? { is: "self" } : { is: "near", within: offer.range || 30, of: "self", ...(filter ? { filter } : {}) };
   return {
     id, on: offer.when === "after" ? "roll.postResult" : "roll.preResult", who, offer: "ask", activity: activityId,
     ...(offer.label ? { label: offer.label } : {}),

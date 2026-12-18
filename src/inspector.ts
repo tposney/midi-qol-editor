@@ -55,22 +55,22 @@ function optionsTable(body: HTMLElement): void {
 }
 
 /** Each condition (the rule's, an action's) as midi's builder rows, written into midi's own field (its builder and code buttons kept beside it) */
-function conditionRows(body: HTMLElement, parent: Actor | Item | null): void {
+function conditionRows(body: HTMLElement, parent: Actor | Item | null, scope?: readonly string[]): void {
   for (const input of Array.from(body.querySelectorAll<HTMLTextAreaElement>('textarea[data-entries-field="if"]'))) {
-    conditionRowsOf(input, parent, document.activeElement === input);
+    conditionRowsOf(input, parent, document.activeElement === input, scope);
   }
 }
 
 /** Each condition's rows as last arranged (by where it is in the rule): the pane is drawn again at every change */
 const keptRows = new Map<string, { tree?: unknown }>();
 
-function conditionRowsOf(input: HTMLTextAreaElement, parent: Actor | Item | null, focused: boolean): void {
+function conditionRowsOf(input: HTMLTextAreaElement, parent: Actor | Item | null, focused: boolean, scope?: readonly string[]): void {
   const group = input.closest<HTMLElement>(".midi-qol-entries-condition");
   if (!group || input.hidden) return;
   const rows = document.createElement("div");
   const at = `${input.dataset.entriesAt ?? ""}.${input.dataset.entriesField ?? ""}`;
   const keep = keptRows.get(at) ?? keptRows.set(at, {}).get(at);
-  void mountConditionRows(rows, { value: input.value, label: i18n("midi-qol.EntryEditor.Field.if"), parent, keep, onChange: value => {
+  void mountConditionRows(rows, { value: input.value, label: i18n("midi-qol.EntryEditor.Field.if"), parent, scope, keep, onChange: value => {
     input.value = value;
     input.dispatchEvent(new Event("change", { bubbles: true }));
   } }).then(() => { if (focused && rows.isConnected) rows.querySelector<HTMLElement>("select, input, button")?.focus(); });
@@ -83,8 +83,9 @@ function conditionRowsOf(input: HTMLTextAreaElement, parent: Actor | Item | null
  * The editor's controls on a rule's drawn outline
  * @param root what mountEntries drew (its `arranged` callback's)
  * @param parent the document a condition's lists are drawn from (its item or actor)
+ * @param scope the rule's events: the condition phrases offered there
  */
-export function arrangeInspector(root: HTMLElement, parent: Actor | Item | null = null): void {
-  conditionRows(root, parent);
+export function arrangeInspector(root: HTMLElement, parent: Actor | Item | null = null, scope?: readonly string[]): void {
+  conditionRows(root, parent, scope);
   optionsTable(root);
 }
