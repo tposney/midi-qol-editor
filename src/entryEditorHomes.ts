@@ -82,7 +82,7 @@ export function relabelActivities(ed: EditorState) {
   type AreaOwner = { regionBehavior?: { enabled?: boolean, rules?: RegionRule[] } };
   const runByArea = new Set(activities.flatMap(a => {
     const rb = (a as AreaOwner).regionBehavior;
-    return rb?.enabled ? areaUses({ regionBehavior: rb, midiEntries: entriesOfDocument(a) }).map(use => use.activity) : [];
+    return rb?.enabled ? areaUses({ regionBehavior: rb, flags: { "midi-qol": { entries: entriesOfDocument(a) } } }).map(use => use.activity) : [];
   }));
   for (const home of ed.homes) {
     if (home.kind !== "activity") continue;

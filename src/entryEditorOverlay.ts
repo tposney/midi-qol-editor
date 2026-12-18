@@ -66,7 +66,8 @@ export function showOverlay(ed: EditorState, show: OverlayShow) {
   o.marks = undefined;
   let document = o.item;
   // In memory, never saved: what is edited here is written to the overlay as its difference from the base
-  if (o.base && o.show === "result") ({ item: document, marks: o.marks } = overlayResult(o.item, o.base));
+  // The result, and its changes only (the result with what the base has left out)
+  if (o.base && (o.show === "result" || o.show === "changes")) ({ item: document, marks: o.marks } = overlayResult(o.item, o.base));
   else if (o.base && o.show === "base") {
     const data = o.base.toObject() as unknown as Stored;
     delete data.folder;

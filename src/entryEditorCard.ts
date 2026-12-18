@@ -1,4 +1,4 @@
-import { i18n, specialDurationChoices, formatRuleText, parseRuleText } from "./midi.js";
+import { i18n, MODULE_ID, specialDurationChoices, formatRuleText, parseRuleText } from "./midi.js";
 import { conditionInWords, entrySentence } from "./midi.js";
 import { chipFields } from "./entryEditorFields.js";
 import { optionList } from "./midi.js";
@@ -180,7 +180,8 @@ export async function saveConverted(ed: EditorState, h: Home, changes: Record<st
   const item = activity.item;
   if (!item) return;
   const converted = convertActivity(foundry.utils.deepClone(activity._source), h.card!.convertTo!, { spell: String(item.type) === "spell" });
-  if ("midiEntries" in changes) converted.midiEntries = changes.midiEntries;
+  const rulesPath = `flags.${MODULE_ID}.entries`;
+  if (rulesPath in changes) foundry.utils.setProperty(converted, rulesPath, changes[rulesPath]);
   if ("midiChoices" in changes) converted.midiChoices = changes.midiChoices;
   const edits = activityUpdate(converted as unknown as ActivityData, { ...h.card!, convertTo: undefined });
   // Its targeting edited too: the activity's own part goes into the replacement, the spell's onto the item
@@ -275,7 +276,7 @@ export function cardContext(ed: EditorState, h: Home, at: number) {
   const sometimes = (field: string | undefined) => changeOffersFor(field).map(offer => ({ id: offer.id, home: at, part: field?.startsWith("part.") ? Number(field.slice(5)) : 0, label: i18n(`midi-qol.ItemView.Sometimes.${offer.id}`) }));
   const all = ed.cardField === "all" || !ed.cardField;
   // The area's own rules are the activity's rows; only those still in their first form are said here (and offered as rules)
-  const area = areaView({ ...data, midiEntries: [] }, text);
+  const area = areaView({ ...data, flags: { ...data.flags, "midi-qol": { ...data.flags?.["midi-qol"], entries: [] } } }, text);
   const region = area ? { text: area.text, firstForm: area.rules, dnd5e: area.dnd5e, home: at } : undefined;
   // An activity an area runs: its targets and timing are the area's
   const runByArea = !!h.runByArea;

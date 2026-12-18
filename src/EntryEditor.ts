@@ -43,8 +43,8 @@ function paneFocus(focus: string): { at?: string, field?: string, type?: string 
 }
 
 /*
- * The entry editor: a document's entries (an activity's `midiEntries`, an item's or effect's
- * `flags.midi-qol.entries`). Saved only when every entry is valid.
+ * The entry editor: a document's entries (an activity's, an item's or an effect's `flags.midi-qol.entries`). Saved
+ * only when every entry is valid.
  */
 
 const EDITOR_ID = "midi-qol-editor";
@@ -259,6 +259,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
 
   /** The inspector's steps the reader opened or closed */
   #paneViews = new WeakMap<object, Record<string, unknown>>();
+  /** Where the JSON view's text failed to read: the caret goes there when it is redrawn, and on Save */
+  #jsonError: { draft: object, at: number, shown: boolean } | undefined;
 
   /** The document the editor was opened on (an item, an activity, an effect) */
   #opened: EntryDocument | undefined;
@@ -342,7 +344,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       overtime: overtimeShown(this.ed),
       onUseRules: onUseShown(this.ed),
       saveLabel: overlayWorking(this.ed) ? i18n("midi-qol.Overlay.Part.SaveOverlay") : i18n("midi-qol.EntryEditor.Save"),
-      canSave: !sectionProblems(this.ed).length && (!this.ed.overlay || this.ed.overlay.show === "overlay" || (overlayWorking(this.ed) && overlayEditable(this.ed))) && this.ed.homes.every(h => h.removed || (!h.choicesProblem && !h.settings?.problem && h.drafts.every(d => !d.problems.length)))
+      canSave: !sectionProblems(this.ed).length && (!this.ed.overlay || this.ed.overlay.show === "overlay" || (overlayWorking(this.ed) && overlayEditable(this.ed))) && this.ed.homes.every(h => h.removed || !h.settings?.problem)
     };
   }
 
@@ -742,6 +744,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const slot = this.element.querySelector<HTMLElement>("[data-editor-sections]");
     this.element.querySelectorAll<HTMLElement>(`[data-application-part^="${SECTION_PART}"]`).forEach(pane => { if (slot && pane.parentElement !== slot) slot.append(pane); });
     this.#readSectionFields(true);
+    if (this.#jsonError && !this.#jsonError.shown) this.#showJsonError();
     // "Add an option": the chosen field is shown (it was in the form all along) and stays shown through re-renders
     this.element.querySelectorAll<HTMLSelectElement>("select[data-add-option]").forEach(select => select.addEventListener("change", event => {
       event.stopPropagation();
@@ -894,11 +897,14 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       draft.raw.json = text;
       try {
         const parsed = parseRuleText(text) as Entry;
+        this.#jsonError = undefined;
         this.ed.drafts[this.ed.selected] = draftOf(this.ed, parsed);
         // Checked once it is in the list (a duplicate id is against the others)
         for (const d of this.ed.drafts) d.problems = problemsOf(this.ed, d);
       } catch (err) {
         draft.problems = [`JSON: ${(err as Error).message}`];
+        const offset = (err as { offset?: unknown }).offset;
+        this.#jsonError = typeof offset === "number" ? { draft, at: offset, shown: false } : undefined;
       }
       return void this.render();
     }
@@ -1209,8 +1215,28 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     this.render();
   }
 
+  /** The JSON view's text at the error that stops it reading: the box scrolled to its line, the window to the box, the caret there */
+  #showJsonError() {
+    const error = this.#jsonError;
+    const box = this.element.querySelector<HTMLTextAreaElement>('textarea[name="json"]');
+    if (!error || !box || this.ed.drafts[this.ed.selected] !== error.draft) return;
+    error.shown = true;
+    // The line's place: the box's height with the text cut there
+    const text = box.value;
+    box.value = text.slice(0, error.at);
+    const lineAt = box.scrollHeight;
+    box.value = text;
+    box.scrollTop = Math.max(0, lineAt - box.clientHeight / 2);
+    box.scrollIntoView({ block: "nearest" });
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(error.at, error.at);
+  }
+
   static async #onSave(this: EntryEditor) {
-    if (this.ed.homes.some(h => !h.removed && (h.choicesProblem || h.drafts.some(d => d.problems.length)))) return void ui.notifications?.warn(i18n("midi-qol.EntryEditor.Problem.Fix"));
+    if (this.ed.homes.some(h => !h.removed && (h.choicesProblem || h.drafts.some(d => d.problems.length)))) {
+      this.#showJsonError();
+      return void ui.notifications?.warn(i18n("midi-qol.EntryEditor.Problem.Fix"));
+    }
     if (!canEditEntries(this.ed.root ?? (isActivity(this.ed.document) ? this.ed.document.item : this.ed.document))) return void ui.notifications?.warn(i18n("midi-qol.EntryEditor.Problem.Permission"));
     // Only what changed is written, one document at a time
     for (const home of this.ed.homes) {
@@ -1218,7 +1244,7 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
       const entries = home.drafts.map(d => entryForSave(d));
       const changes: Record<string, unknown> = {};
       if (JSON.stringify(entries) !== home.stored)
-        changes[home.kind === "activity" ? "midiEntries" : home.kind === "object" ? entryHomeOf(home.document)!.path : `flags.${MODULE_ID}.entries`] = entries;
+        changes[home.kind === "object" ? entryHomeOf(home.document)!.path : `flags.${MODULE_ID}.entries`] = entries;
       if (home.choices !== home.choicesStored) changes.midiChoices = parseRuleText(home.choices || "[]");
       // Effects the card added exist before anything refers to them
       if (home.card) await createNewEffects(home);
@@ -1285,7 +1311,7 @@ export interface RollBonusOffer {
 export function rollBonusEntry(activityId: string, offer: RollBonusOffer, id: string): Entry {
   const bonus = offer.effect === "add" ? { kind: "add", formula: offer.formula || "1d4" } as const
     : offer.effect === "reroll" ? { kind: "reroll", keep: "higher" } as const : { kind: "mode", mode: "advantage" } as const;
-  const filter = offer.for === "allies" ? "near.ally" : offer.for === "enemies" ? "!near.ally" : undefined;
+  const filter = offer.for === "allies" ? "near.isAlly" : offer.for === "enemies" ? "!near.isAlly" : undefined;
   const who: EntryWho = offer.for === "self" ? { is: "owner" } : { is: "near", within: offer.range || 30, of: "bearer", ...(filter ? { filter } : {}) };
   return {
     id, on: offer.when === "after" ? "roll.postResult" : "roll.preResult", who, offer: "ask", activity: activityId,
@@ -1325,7 +1351,7 @@ export async function offerAsRollBonus(activity: EntryDocument & { id?: string |
   const existing = entriesOfDocument(activity);
   let n = 1;
   while (existing.some(e => e.id === `rollBonus${n}`)) n++;
-  await activity.update({ midiEntries: [...existing, rollBonusEntry(activity.id, result, `rollBonus${n}`)] });
+  await activity.update({ [`flags.${MODULE_ID}.entries`]: [...existing, rollBonusEntry(activity.id, result, `rollBonus${n}`)] });
   void new EntryEditor(activity).render({ force: true });
 }
 

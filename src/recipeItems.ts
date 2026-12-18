@@ -303,7 +303,7 @@ export async function reviewRecipe(item: Item.Implementation, recipeUuid: string
   const slots = fields.filter(f => f.type === "activity" || f.type === "effect").filter(f => !!again || !kept || kept.missing.includes(f.key));
   const asked = pendingChanges(itemData, recipe).filter(c => !kept || kept.newChanges.includes(c.key));
   const hosts = kept || flag.attach === "item" ? [] : hostCandidates(item, flag).filter(o => !options.host || o.value === options.host);
-  const activities = Object.entries(((recipe.system as Stored | undefined)?.activities ?? {}) as Record<string, { name?: string, type?: string, midiEntries?: Entry[] }>);
+  const activities = Object.entries(((recipe.system as Stored | undefined)?.activities ?? {}) as Record<string, { name?: string, type?: string, flags?: Record<string, { entries?: Entry[] } | undefined> }>);
   const effects = ((recipe.effects ?? []) as { _id: string, name?: string, flags?: Record<string, { entries?: Entry[] }> }[]);
   const names = { activities: activities.map(([id, a]) => ({ id, name: a.name || a.type })), effects: effects.map(e => ({ id: e._id, name: e.name })) };
   const words = (entries: Entry[] | undefined, home: EntryHome) => (entries ?? []).map(entry =>
@@ -325,7 +325,7 @@ export async function reviewRecipe(item: Item.Implementation, recipeUuid: string
       return { key: f.key, label: String(f.label ?? f.key), hint: f.hint, options: optionsOf, blocked: optionsOf.length ? "" : say("Review.Lacks", { what: String(f.label ?? f.key) }) };
     }),
     rules: kept ? [] : [...words((recipe.flags as Record<string, { entries?: Entry[] }> | undefined)?.[MODULE_ID]?.entries, homeOfKind(flag.attach)),
-      ...activities.flatMap(([, a]) => words(a.midiEntries, "activity")), ...effects.flatMap(e => words(e.flags?.[MODULE_ID]?.entries, "effect"))],
+      ...activities.flatMap(([, a]) => words(a.flags?.[MODULE_ID]?.entries, "activity")), ...effects.flatMap(e => words(e.flags?.[MODULE_ID]?.entries, "effect"))],
     parts: kept ? [] : [...activities.map(([id, a]) => say(brought(id) ? "Review.PartIfBrought" : "Review.Part.activity", { name: String(a.name || a.type) })),
       ...effects.map(e => say(brought(e._id) ? "Review.PartIfBrought" : "Review.Part.effect", { name: String(e.name ?? "") }))],
     changes: asked.map(c => ({ key: c.key, text: say("Review.Change", { key: c.key.replace(/^system\./, ""), was: show(c.was), set: show(c.set) }) })),

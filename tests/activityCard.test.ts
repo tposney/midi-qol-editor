@@ -71,7 +71,7 @@ describe("activity cards", () => {
     const save = { _id: "a1", type: "save", name: "Burn", range: { value: "60" }, effects: [{ _id: "e" }],
       save: { ability: ["dex"], dc: { calculation: "spellcasting" } }, damage: { onSave: "half", parts: [{ number: 3, denomination: 6, types: ["fire"] }] },
       midiProperties: { automationOnly: true },
-      midiEntries: [{ id: "activity-saveFailed", on: "use.target.saveFailed", do: [{ type: "damage", formula: "1" }] }, { id: "other", on: "use.end", do: [] }] };
+      flags: { "midi-qol": { entries: [{ id: "activity-saveFailed", on: "use.target.saveFailed", do: [{ type: "damage", formula: "1" }] }, { id: "other", on: "use.end", do: [] }] } } };
     const attack = convertActivity(save, "attack", { spell: true }) as any;
     expect(attack._id).toBe("a1");
     expect(attack.type).toBe("attack");
@@ -81,7 +81,7 @@ describe("activity cards", () => {
     expect(attack.range).toEqual(save.range);
     expect(attack.effects).toEqual(save.effects);
     expect(attack.midiProperties).toEqual(save.midiProperties);
-    expect(attack.midiEntries.map((e: any) => [e.id, e.on])).toEqual([["activity-hit", "use.target.hit"], ["other", "use.end"]]);
+    expect(attack.flags["midi-qol"].entries.map((e: any) => [e.id, e.on])).toEqual([["activity-hit", "use.target.hit"], ["other", "use.end"]]);
   });
 
   it("an enchant activity: the item it enchants opens its fields, and only a change is written", () => {
@@ -143,7 +143,7 @@ describe("activity cards", () => {
       { id: "area-3", on: "area.turnEnd", do: [{ type: "effect", mode: "apply", what: "slow", to: "target" }] },
       { id: "area-4", on: "area.left", do: [{ type: "effect", mode: "remove", what: "slow", to: "target" }] }]);
     const data = { regionBehavior: { enabled: true, rules: first },
-      midiEntries: [{ id: "a", on: ["area.entered", "area.turnEnd"], do: [{ type: "use", activity: "burn" }] }, { id: "b", on: "use.hit", do: [{ type: "use", activity: "other" }] }] };
+      flags: { "midi-qol": { entries: [{ id: "a", on: ["area.entered", "area.turnEnd"], do: [{ type: "use", activity: "burn" }] }, { id: "b", on: "use.hit", do: [{ type: "use", activity: "other" }] }] } } };
     expect(areaEntries(data).map(entry => entry.triggers)).toEqual([["entry", "turnEnd"], ["entry"], ["turnEnd"], ["exit"]]);
     expect(areaUses(data)).toEqual([{ trigger: "entry", activity: "burn" }, { trigger: "turnEnd", activity: "burn" }, { trigger: "entry", activity: "save" }]);
     expect(editedRegion({ enabled: true, rules: first }, { converted: true, who: 0 })).toMatchObject({ enabled: true, dispositionFilter: 0, rules: [] });
@@ -185,7 +185,7 @@ describe("activity cards", () => {
     const area = newActivityData("area", ids, { name: "Probe", spell: true });
     expect((area.activities[0] as any).regionBehavior).toMatchObject({ enabled: true });
     expect((area.activities[0] as any).regionBehavior.rules).toBeUndefined();
-    expect((area.activities[0] as any).midiEntries).toEqual([{ id: "area-1", on: ["area.entered", "area.turnEnd"], do: [{ type: "use", activity: "s1" }] }]);
+    expect((area.activities[0] as any).flags["midi-qol"].entries).toEqual([{ id: "area-1", on: ["area.entered", "area.turnEnd"], do: [{ type: "use", activity: "s1" }] }]);
     expect((area.activities[1] as any).midiProperties.automationOnly).toBe(true);
     expect(newActivityData("self", ids, { name: "Probe", spell: false }).effects[0]).toMatchObject({ _id: "e1", transfer: false });
   });

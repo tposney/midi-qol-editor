@@ -214,7 +214,7 @@ export function planAttach(item: Stored, recipe: Stored, choices: AttachChoices,
     for (const [from, to] of ids) text = text.split(from).join(to);
     return JSON.parse(text) as T;
   };
-  const ruleIds = [midi(recipe).entries, ...Object.values(activitiesOf(recipe)).map(a => record(a).midiEntries), ...effectsOf(recipe).map(e => midi(e).entries)]
+  const ruleIds = [midi(recipe).entries, ...Object.values(activitiesOf(recipe)).map(a => midi(record(a)).entries), ...effectsOf(recipe).map(e => midi(e).entries)]
     .flatMap(entriesOf).map(e => String(e.id));
   // A part the recipe names through a slot (or its host) is named itself in the attachment's rules: "@config.<slot>" where a
   // rule gives a part, config.<slot> in a condition
@@ -241,7 +241,7 @@ export function planAttach(item: Stored, recipe: Stored, choices: AttachChoices,
     if (kind === "item") itemRules.push(...given);
     else {
       const map = kind === "activity" ? activityRules : effectRules;
-      const had = kind === "activity" ? record(activitiesOf(item)[homeId]).midiEntries : midi(effectsOf(item).find(e => e._id === homeId) ?? {}).entries;
+      const had = kind === "activity" ? midi(record(activitiesOf(item)[homeId])).entries : midi(effectsOf(item).find(e => e._id === homeId) ?? {}).entries;
       map.set(homeId, [...(map.get(homeId) ?? entriesOf(had)), ...given]);
     }
   };
@@ -249,10 +249,11 @@ export function planAttach(item: Stored, recipe: Stored, choices: AttachChoices,
 
   for (const [key, raw] of Object.entries(activitiesOf(recipe))) {
     const to = ids.get(key)!;
-    const given = rules(record(raw).midiEntries);
+    const given = rules(midi(record(raw)).entries);
     if (keep[key]) rec.parts.activities[to] = { from: key, hash: keep[key].hash };
     if (!made.has(key)) { give("activity", to, given); continue; }
-    writes.update[`system.activities.${to}`] = { ...remap(record(raw)), _id: to, midiEntries: given };
+    const data = remap(record(raw));
+    writes.update[`system.activities.${to}`] = { ...data, _id: to, flags: { ...record(data.flags), [MIDI]: { ...midi(data), entries: given } } };
     writes.replace.push(`system.activities.${to}`);
     rec.parts.activities[to] = { from: key, hash: "" };
     rec.rules.push(...given.map(rule => ruleKey("activity", to, String(rule.id))));
@@ -270,7 +271,7 @@ export function planAttach(item: Stored, recipe: Stored, choices: AttachChoices,
     rec.rules.push(...given.map(rule => ruleKey("effect", to, String(rule.id))));
   }
   if (rec.rules.some(key => key.startsWith("item:"))) writes.update[`flags.${MIDI}.entries`] = itemRules;
-  for (const [homeId, given] of activityRules) writes.update[`system.activities.${homeId}.midiEntries`] = given;
+  for (const [homeId, given] of activityRules) writes.update[`system.activities.${homeId}.flags.${MIDI}.entries`] = given;
   for (const [homeId, given] of effectRules) writes.updateEffects.push({ _id: homeId, [`flags.${MIDI}.entries`]: given });
 
   // Its options, as settings in the attachment's scope (a slot is not one: its part is named in the rules)
@@ -307,8 +308,8 @@ function withoutRules(item: Stored, rec: RecipeRecord, writes: RecipeWrites, gon
   if (own) writes.update[`flags.${MIDI}.entries`] = own;
   for (const [key, raw] of Object.entries(activitiesOf(item))) {
     if (gone.activities.has(key)) continue;
-    const kept = rest("activity", key, record(raw).midiEntries);
-    if (kept) writes.update[`system.activities.${key}.midiEntries`] = kept;
+    const kept = rest("activity", key, midi(record(raw)).entries);
+    if (kept) writes.update[`system.activities.${key}.flags.${MIDI}.entries`] = kept;
   }
   for (const effect of effectsOf(item)) {
     const key = String(effect._id);

@@ -9,7 +9,7 @@ const newId = () => `new${String(++made).padStart(13, "0")}`;
 /** A save that is repeated: needs a save activity (or brings its own), adds a rule to it and an effect with a rule */
 const recipe = (version = "1", extra: Stored = {}): Stored => ({
   name: "Repeat the save", type: "feat",
-  system: { activities: { recipeSave000000: { _id: "recipeSave000000", type: "save", name: "Repeat", effects: [{ _id: "recipeEffect0000" }], midiEntries: [{ id: "again", on: "use.saves", do: [{ type: "use", activity: "@config.save" }] }] } } },
+  system: { activities: { recipeSave000000: { _id: "recipeSave000000", type: "save", name: "Repeat", effects: [{ _id: "recipeEffect0000" }], flags: { "midi-qol": { entries: [{ id: "again", on: "use.saves", do: [{ type: "use", activity: "@config.save" }] }] } } } } },
   effects: [{ _id: "recipeEffect0000", name: "Repeating", flags: { "midi-qol": { entries: [{ id: "each", on: "turnEnd", do: [{ type: "use", activity: "@config.save" }, { type: "note", text: "@choices.pick" }] }] } } }],
   flags: { "midi-qol": {
     recipe: { id: "repeat-save", version, attach: "item", itemTypes: ["spell", "feat"], changes: [{ key: "system.uses.max", value: "1" }, { key: "system.uses.spent", value: 0 }] },
@@ -20,7 +20,7 @@ const recipe = (version = "1", extra: Stored = {}): Stored => ({
 });
 const item = (): Stored => ({
   name: "Hold", type: "spell",
-  system: { uses: { max: "", spent: 0 }, activities: { itemSave00000000: { _id: "itemSave00000000", type: "save", name: "Hold", midiEntries: [{ id: "own", on: "use.hit", do: [] }] } } },
+  system: { uses: { max: "", spent: 0 }, activities: { itemSave00000000: { _id: "itemSave00000000", type: "save", name: "Hold", flags: { "midi-qol": { entries: [{ id: "own", on: "use.hit", do: [] }] } } } } },
   effects: [{ _id: "itemEffect000000", name: "Held", flags: {} }],
   flags: { "midi-qol": { entries: [{ id: "mine", on: "hit", do: [] }], configSpec: [{ key: "colour", label: "Colour", type: "text" }], config: { colour: "red" } } }
 });
@@ -49,8 +49,8 @@ describe("recipes", () => {
     const activities = (next.system as Stored).activities as Record<string, Stored>;
     // The recipe's own save is not brought: its rule goes to the item's save, beside that one's own
     expect(Object.keys(activities)).toEqual(["itemSave00000000"]);
-    expect((activities.itemSave00000000.midiEntries as Stored[]).map(e => e.id)).toEqual(["own", "repeat-save.again"]);
-    expect((activities.itemSave00000000.midiEntries as Stored[])[1].settings).toBe("repeat-save");
+    expect((midi(activities.itemSave00000000 as Stored).entries as Stored[]).map(e => e.id)).toEqual(["own", "repeat-save.again"]);
+    expect((midi(activities.itemSave00000000 as Stored).entries as Stored[])[1].settings).toBe("repeat-save");
     expect((midi(next).entries as Stored[]).map(e => e.id)).toEqual(["mine", "repeat-save.pick"]);
     // Its effect is brought under a new id, and what read another rule's choice follows that rule's new id
     const effects = next.effects as Stored[];

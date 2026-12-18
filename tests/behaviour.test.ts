@@ -66,10 +66,10 @@ describe.skipIf(!hasContent)("the behaviour model", () => {
 
   it("area rules still in their first form: the save they use is nested in the cast, with when", () => {
     const file = all.find(f => readFileSync(f, "utf8").includes('"spirit-guardians-save"'))!;
-    const source = JSON.parse(readFileSync(file, "utf8")) as { system: { activities: Record<string, { midiEntries?: unknown[], regionBehavior?: { enabled?: boolean, rules?: unknown[] } }> } };
+    const source = JSON.parse(readFileSync(file, "utf8")) as { system: { activities: Record<string, { flags?: { "midi-qol"?: { entries?: unknown[] } }, regionBehavior?: { enabled?: boolean, rules?: unknown[] } }> } };
     for (const activity of Object.values(source.system.activities)) {
-      if (!activity.midiEntries?.length) continue;
-      delete activity.midiEntries;
+      if (!activity.flags?.["midi-qol"]?.entries?.length) continue;
+      delete activity.flags["midi-qol"].entries;
       activity.regionBehavior = { ...activity.regionBehavior, enabled: true, rules: [
         { trigger: "entry", action: "useActivity", targetId: "spirit-guardians-save" }, { trigger: "turnEnd", action: "useActivity", targetId: "spirit-guardians-save" }] };
     }

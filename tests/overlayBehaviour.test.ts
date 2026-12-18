@@ -19,7 +19,7 @@ const overlay = {
     { key: "system.activities.gone000000000000.range.units", value: "self", type: "override" },
     { key: "name", value: "Wall of Fire", type: "override" }] } } },
   system: { activities: {
-    stub000000000000: { _id: "stub000000000000", type: "utility", name: "Create", midiEntries: [{ id: "step", on: "use.targeted", do: [] }] },
+    stub000000000000: { _id: "stub000000000000", type: "utility", name: "Create", flags: { "midi-qol": { entries: [{ id: "step", on: "use.targeted", do: [] }] } } },
     side000000000000: { _id: "side000000000000", type: "damage", name: "Side Damage", midiProperties: { automationOnly: true } } } },
   effects: [
     { _id: "ovEff00000000000", name: "Burning", flags: { "midi-qol": { overlayRole: true, entries: [{ id: "tick", on: "turnStart", do: [] }] } } },

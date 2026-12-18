@@ -468,6 +468,7 @@ export function behaviourItem(source: Stored, extra: Entry[] = []): BehaviourIte
     const then = text(props.triggeredActivityId);
     const other = text(a.otherActivityId);
     const forward = text(record(a.activity).id);
+    const entries = entriesOf(record(record(a.flags)["midi-qol"]).entries);
     const side = barrier.enabled ? text(barrier.sideActivity) : undefined;
     const condition = text(a.useConditionText);
     const applies = Array.isArray(a.effects) ? (a.effects as { _id?: string }[]).flatMap(e => e?._id ? [e._id] : []) : [];
@@ -488,7 +489,7 @@ export function behaviourItem(source: Stored, extra: Entry[] = []): BehaviourIte
       ...(explicitIdentifier ? { explicitIdentifier } : {}), ...(riders.length ? { riders } : {}), ...(macro ? { macro } : {}),
       ...(props.otherActivityCompatible === false ? { otherCompatible: false } : {}),
       ...(a.type === "attack" && (a.otherActivityId === undefined || a.otherActivityId === null || a.otherActivityId === "") ? { otherUnset: true } : {}),
-      ...(entriesOf(a.midiEntries).length ? { entries: entriesOf(a.midiEntries) } : {})
+      ...(entries.length ? { entries } : {})
     };
   });
   const effects = (Array.isArray(source.effects) ? source.effects as Stored[] : []).map((e): BehaviourEffect => {

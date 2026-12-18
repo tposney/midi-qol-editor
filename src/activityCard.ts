@@ -5,7 +5,7 @@ import type { EffectChange, TargetPresetDef } from "./cardServices.js";
  * An activity read as an entry (the entry editor's activity card): what it does by itself, as dnd5e runs it, in
  * branches ("if a target fails its save: Paralyzed"), and the actions added to each branch. What it does by itself is
  * the activity's own data, edited here and written back to the activity, so dnd5e, its sheet and other modules see
- * the same activity. Added actions are ordinary entries in the activity's midiEntries, one per branch
+ * the same activity. Added actions are ordinary entries among the activity's rules (flags.midi-qol.entries), one per branch
  * (`activity-<branch>`, on the branch's per-target use event), drawn inside the branch.
  */
 
@@ -46,8 +46,8 @@ export interface ActivityData {
   spellLevel?: number;
   /** midi's settings for the area it makes; `rules`: what it does in its first form (now the activity's rules at the area's events) */
   regionBehavior?: { enabled?: boolean, attachToken?: string, dispositionFilter?: number, oncePerTurn?: boolean, rules?: RegionRule[] };
-  /** The activity's own rules (its area's among them) */
-  midiEntries?: unknown[];
+  /** Its flags: its own rules (its area's among them) at `midi-qol.entries`, as an item's */
+  flags?: Record<string, Record<string, unknown> | undefined>;
   /** dnd5e's region behaviours (an effect applied while inside) */
   behaviors?: { type: string, config?: { effects?: string[] } }[];
   /** The area it makes, worded ("15 ft emanation"), when it makes one */
@@ -517,8 +517,9 @@ export function convertActivity(source: Record<string, unknown>, to: RollKind, o
       break;
   }
   // Actions added to a branch follow it to the matching branch
-  const entries = next.midiEntries;
-  if (Array.isArray(entries)) next.midiEntries = entries.map(e => moveBranchEntry(e as Entry, to));
+  const flags = next.flags as ActivityData["flags"];
+  const entries = flags?.["midi-qol"]?.entries;
+  if (Array.isArray(entries)) next.flags = { ...flags, "midi-qol": { ...flags?.["midi-qol"], entries: entries.map(e => moveBranchEntry(e as Entry, to)) } };
   return next;
 }
 
@@ -735,8 +736,9 @@ export function firstFormEntries(rules: readonly RegionRule[] | undefined, taken
 }
 
 /** The activity's rules at its area's events: its own, and those its first form is read as */
-export function areaEntries(data: Pick<ActivityData, "midiEntries" | "regionBehavior">): AreaEntry[] {
-  const own = (Array.isArray(data.midiEntries) ? data.midiEntries : []) as { on?: unknown, do?: unknown }[];
+export function areaEntries(data: Pick<ActivityData, "flags" | "regionBehavior">): AreaEntry[] {
+  const rules = data.flags?.["midi-qol"]?.entries;
+  const own = (Array.isArray(rules) ? rules : []) as { on?: unknown, do?: unknown }[];
   const all = [...own, ...firstFormEntries(data.regionBehavior?.rules)];
   return all.flatMap(entry => {
     const triggers = [entry?.on].flat().map(on => TRIGGER_OF[String(on)]).filter(Boolean);
@@ -745,7 +747,7 @@ export function areaEntries(data: Pick<ActivityData, "midiEntries" | "regionBeha
 }
 
 /** The activities the area's rules use: [trigger, activity] for each */
-export function areaUses(data: Pick<ActivityData, "midiEntries" | "regionBehavior">): { trigger: string, activity: string }[] {
+export function areaUses(data: Pick<ActivityData, "flags" | "regionBehavior">): { trigger: string, activity: string }[] {
   return areaEntries(data).flatMap(entry => entry.do.flatMap(action => action.type === "use" && typeof action.activity === "string" && action.activity
     ? entry.triggers.map(trigger => ({ trigger, activity: action.activity as string })) : []));
 }
@@ -862,7 +864,7 @@ export function newActivityData(kind: NewKind, ids: { activity: string, effect: 
       activities: [
         { ...base, type: "utility", name: item.name, target: { override: true, affects: { type: "creature" }, template: { type: "sphere", size: "20", units: "ft" } }, range: { override: true, units: "ft", value: "60" },
           duration: { override: true, value: "1", units: "minute", concentration: item.spell }, regionBehavior: { enabled: true, attachToken: "default", dispositionFilter: -1, oncePerTurn: true },
-          midiEntries: [{ id: "area-1", on: [AREA_EVENTS.entry, AREA_EVENTS.turnEnd], do: [{ type: "use", activity: ids.save }] }] },
+          flags: { "midi-qol": { entries: [{ id: "area-1", on: [AREA_EVENTS.entry, AREA_EVENTS.turnEnd], do: [{ type: "use", activity: ids.save }] }] } } },
         { ...areaSaveActivity(ids.save, `${item.name}: Save`, item.spell), damage: { onSave: "half", parts: [die(2, 6, ["fire"])] } }],
       effects: []
     };
