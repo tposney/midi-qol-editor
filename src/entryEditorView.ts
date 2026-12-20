@@ -3,7 +3,7 @@ import { actionLabel, applyingActivity, eventRecord, registeredEvents } from "./
 import { entryChecks } from "./runRecord.js";
 import { choiceWords } from "./ruleChoices.js";
 import { storedWhoName } from "./midi.js";
-import { describeRuleFor, itemOfEffect, matchesRole, overlayRemovedParts, ruleFor, unusedRuleFor } from "./midi.js";
+import { describeRuleFor, effectSourceItem, matchesRole, overlayRemovedParts, ruleFor, unusedRuleFor } from "./midi.js";
 import type { Entry, EntryHome } from "./midi.js";
 import { entrySentence, triggerGroups } from "./midi.js";
 import { triggersFor, triggerTypeOf } from "./midi.js";
@@ -30,7 +30,7 @@ import { settingsContext, cardContext } from "./entryEditorCard.js";
  */
 export function ruleSentences(ed: EditorState, h: Home, activities: Parameters<typeof entrySentence>[1]["activities"]): { lines: { indent: number, text: string }[], options: string, entry: Entry }[] {
   const item = h.document instanceof Item ? h.document as Item.Implementation
-    : h.document instanceof ActiveEffect ? itemOfEffect(h.document) : (h.document as { item?: Item.Implementation }).item;
+    : h.document instanceof ActiveEffect ? effectSourceItem(h.document) : (h.document as { item?: Item.Implementation }).item;
   if (ed.overlay && ed.overlay.show !== "overlay") return [];
   const rule = ruleFor(item)?.rule;
   if (!rule) return [];

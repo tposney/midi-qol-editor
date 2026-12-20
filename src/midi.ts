@@ -46,7 +46,7 @@ export const {
   i18n,
   isActivity,
   isReactionRule,
-  itemOfEffect,
+  effectSourceItem,
   matchesRole,
   mergeOverlay,
   mountConditionRows,
