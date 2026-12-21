@@ -66,7 +66,7 @@ present.
 - **Recipe sources** (GM): the world's recipe items (priority 400), Item compendiums the GM marked (right-click:
   *Holds midi recipes*; 300) and modules' compendiums declared in their manifest (200 unless declared), each with an
   on/off switch and a priority. Of recipes with the same id, the highest priority source's is used.
-  [Midi QOL Content](https://github.com/tposney/midi-qol-content) ships 44 recipes at priority 100.
+  [Midi QOL Content](https://github.com/tposney/midi-qol-content) ships 45 recipes at priority 100.
 
 ## Documentation
 

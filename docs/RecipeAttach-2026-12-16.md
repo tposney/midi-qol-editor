@@ -201,7 +201,7 @@ Added 2026-12-17, after the first build:
   id only the highest priority source's is offered; status and Update resolve a recipe by its id through the library
   first, then by the uuid it was attached from. The GM's Recipe sources window sets them and adds or drops a world
   compendium. What is found is kept until a recipe, a recipe compendium or the settings change.
-- **The shipped pack**: Midi QOL Content `pack-src/recipes` (44 recipes in 11 folders, pack `midiqol-recipes`,
+- **The shipped pack**: Midi QOL Content `pack-src/recipes` (45 recipes in 11 folders, pack `midiqol-recipes`,
   priority 100), from a survey of the rules in the sample, SRD and overlay items; `test/recipes.test.mjs` checks them.
 - **A setting or a choice as any value of an action** (midi-next `lib/entries/namedValues.ts`, read in the engine's
   `runAction`): built for the four recipes that needed it, added to the pack (18 recipes): extra damage of a chosen
