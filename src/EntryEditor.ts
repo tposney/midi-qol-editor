@@ -1018,6 +1018,8 @@ export class EntryEditor extends HandlebarsApplicationMixin(DocumentSheetV2)<
     const item = editedItem(this.ed);
     new ConditionBuilder({
       value: field.value, label: item?.name ?? "", parent: item?.parent instanceof Actor ? item.parent : item ?? null,
+      // A rule's condition: its events
+      scope: [this.ed.drafts[this.ed.selected]?.entry.on ?? []].flat().filter((on): on is string => typeof on === "string"),
       onSubmit: (value: string) => {
         const now = this.element?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name='${name}']`);
         if (!now) return;
