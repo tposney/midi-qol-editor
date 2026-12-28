@@ -324,7 +324,11 @@ class Builder {
 
   use(activity: BehaviourActivity, above: ReadonlySet<string> = new Set()): UseNode {
     const within = new Set([...above, activity.id]);
-    const steps = (activity.entries ?? []).map(entry => this.row(entry, { home: "activity", homeId: activity.id, entryId: entry.id }, within, activity.id));
+    // In the order the steps run (as they are read), so an activity several rules use is nested at the first of them
+    // and "shown above" at the rest
+    const stepAt = (entry: Entry) => { const at = USE_STEPS.indexOf(classify(entry, "activity").step as typeof USE_STEPS[number]); return at < 0 ? USE_STEPS.length : at; };
+    const inOrder = (activity.entries ?? []).map((entry, at) => ({ entry, at, step: stepAt(entry) })).sort((a, b) => a.step - b.step || a.at - b.at);
+    const steps = inOrder.map(({ entry }) => this.row(entry, { home: "activity", homeId: activity.id, entryId: entry.id }, within, activity.id));
     const launches: Launch[] = [];
     if (activity.other) launches.push(this.launch("other", activity.other, within));
     else {
