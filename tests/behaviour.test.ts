@@ -50,15 +50,15 @@ describe.skipIf(!hasContent)("the behaviour model", () => {
     const file = all.find(f => readFileSync(f, "utf8").includes('"spirit-guardians-save"'))!;
     const source = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
     const m = buildBehaviour(behaviourItem(source));
-    // The area's rules are the cast's own rules, each launching the save
+    // The area's rule (one, for both events) is the cast's own rule, launching the save
     const cast = m.uses.find(u => u.steps.some(row => [row.entry.on].flat().some(on => String(on).startsWith("area."))))!;
     expect(cast).toBeDefined();
     const rules = cast.steps.filter(row => [row.entry.on].flat().some(on => String(on).startsWith("area.")));
-    expect(rules.map(row => row.entry.on)).toEqual(["area.entered", "area.turnEnd"]);
+    expect(rules.flatMap(row => row.entry.on)).toEqual(["area.entered", "area.turnEnd"]);
     const launched = rules.flatMap(row => row.launches);
     expect(launched.every(l => l.via === "entry" && !l.missing)).toBe(true);
-    // Nested once, where it is first used; the second rule refers to it
-    expect(launched.map(l => [!!l.use, !!l.repeat])).toEqual([[true, false], [false, true]]);
+    // One rule for both events: the save is nested once, under it
+    expect(launched.map(l => [!!l.use, !!l.repeat])).toEqual([[true, false]]);
     expect(m.uses.some(u => u.activityId === launched[0].activityId)).toBe(false);
     expect(cast.launches.some(l => l.via === "area")).toBe(false);
     expect(m.unreached).toEqual([]);
