@@ -1,4 +1,5 @@
 import type { INTERNALS_VERSION } from "@midi-qol/internals";
+import { injectMidiCompletions } from "./midiCompletions.js";
 
 /*
  * Midi QOL Editor: the item view (an item's rules, activities and effects as sentences, edited in one window). It is
@@ -23,6 +24,9 @@ Hooks.once("midi-qol.registerServices" as never, ((services: Services) => {
   services.define("midi-qol-editor.addKinds", { kind: "contributors", description: "What the item view's \"Add what it does\" offers beyond its own" });
   services.define("midi-qol-editor.basicsFields", { kind: "contributors", description: "Fields of an activity's basics line beyond activation, duration and uses" });
 }) as never);
+
+// midi's completions for the Macro Autocomplete module, registered as this loads: its ready hook may fire before midi sets up
+injectMidiCompletions();
 
 Hooks.once("midi-qol.setup", () => {
   const notLoaded = (message: string, err?: unknown) => {
